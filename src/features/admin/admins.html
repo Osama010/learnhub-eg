@@ -1,19 +1,16 @@
 <!-- قوالب الواجهة لموديول features/admin/admins.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
-<!-- @@ admin.adminAdmins | ADMIN_EMAIL,admins,esc,fmtTs,myEmail -->
+<!-- @@ admin.adminAdmins | ADMIN_EMAIL,admins,esc,fmtTs,levelOf,levelLabel,myEmail -->
 
     <div class="card">
-      <h2 class="u-fs18px-mt0">إضافة مشرف جديد</h2>
-      <div class="fgrid">
-        <div><label class="flabel">اسم المشرف</label><input id="an-name" type="text" class="inp" placeholder="اسم المشرف"></div>
-        <div><label class="flabel">الإيميل (جيميل)</label><input id="an-email" type="email" class="inp" dir="ltr" placeholder="admin@gmail.com"></div>
+      <div class="btnrow u-justspacebetween" style="align-items:center; flex-wrap:wrap;">
+        <h2 class="u-fs18px-m0">🛡️ المشرفين وصلاحياتهم</h2>
+        <button type="button" class="btn" id="an-open">＋ إضافة مشرف جديد</button>
       </div>
-      <button type="button" class="btn" id="an-add">إضافة المشرف</button>
-      <p id="adm-msg" class="msg"></p>
-      <p class="muted u-fs125px">المشرف الجديد بيدخل من زر "دخول الأدمن" بحساب جوجل بتاع الإيميل ده، وبيقدر يعمل كل حاجة في اللوحة زي الأدمن الأساسي. الإيميل بيتحفظ صغير (lowercase) عشان المطابقة تظبط.</p>
+      <p class="muted u-fs125px-mt8px" style="margin-bottom:0;">كل مشرف ليه مستوى (دعم / محتوى / كامل) وتقدر تظبط كل صلاحية لوحدها من «تعديل الصلاحيات». المشرف الجديد بيدخل من زر "الإدارة" بحساب جوجل بتاع إيميله، وبيختار رقمه السري (PIN) أول مرة. الإيميل بيتحفظ صغير (lowercase) عشان المطابقة تظبط.</p>
     </div>
     <div class="card">
-      <h2 class="u-fs18px-mt0">رقم الأدمن السري (PIN)</h2>
-      <p class="muted u-fs13px">ده الرقم اللي اللوحة بتطلبه منك كل مرة تدخل فيها بعد تسجيل الدخول — حماية إضافية لو الجهاز في إيد حد تاني. بيتحفظ مشفّر ومحدش يقدر يقرأه، ولو نسيته تقدر تغيّره من هنا في أي وقت.</p>
+      <h2 class="u-fs18px-mt0">رقمك السري (PIN)</h2>
+      <p class="muted u-fs13px">ده الرقم اللي اللوحة بتطلبه منك كل مرة تدخل فيها بعد تسجيل الدخول — حماية إضافية لو الجهاز في إيد حد تاني. بيتحفظ مشفّر ومحدش يقدر يقرأه، ولو نسيته تقدر تغيّره من هنا في أي وقت. ولأي مشرف تاني، غيّر رقمه من زرار «PIN» جنبه.</p>
       <div class="fgrid">
         <div><label class="flabel">الرقم السري الجديد (من 4 لـ 6 أرقام)</label><input id="apc-pin1" type="password" inputmode="numeric" maxlength="6" class="inp ltr" autocomplete="off"></div>
         <div><label class="flabel">تأكيد الرقم السري</label><input id="apc-pin2" type="password" inputmode="numeric" maxlength="6" class="inp ltr" autocomplete="off"></div>
@@ -23,22 +20,102 @@
     </div>
     <div class="card">
       <h2 class="u-fs18px-mt0">المشرفين (${admins.length})</h2>
-      <table class="ttable">
-        <thead><tr><th>الاسم</th><th>الإيميل</th><th>أضافه</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead>
+      <table class="ttable resp">
+        <thead><tr><th>الاسم</th><th>الإيميل</th><th>المستوى</th><th>الحالة</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead>
+        <tbody>
+          ${admins.length ? admins.map((a) => {
+            const isSuper = a.id === ADMIN_EMAIL;
+            const isMe = a.id === myEmail;
+            const off = a.active === false;
+            return `<tr>
+              <td data-h="الاسم">${esc(a.name || "—")}${isSuper ? ' <span class="chip green">أساسي</span>' : ""}${isMe && !isSuper ? ' <span class="chip">أنت</span>' : ""}</td>
+              <td data-h="الإيميل" class="ltr">${esc(a.id)}</td>
+              <td data-h="المستوى">${isSuper ? '<span class="chip green">كل الصلاحيات</span>' : `<span class="chip gray">${esc(levelLabel(levelOf(a)))}</span>`}</td>
+              <td data-h="الحالة">${isSuper ? '<span class="chip green">نشط</span>' : off ? '<span class="chip red">موقوف</span>' : '<span class="chip green">نشط</span>'}</td>
+              <td data-h="تاريخ الإضافة">${a.addedAt ? fmtTs(a.addedAt) : "—"}</td>
+              <td>${isSuper ? '<span class="muted u-fs125px">ميتحذفش</span>'
+                : `<div class="btnrow">
+                    <button type="button" class="btn sm ghost" data-admedit="${esc(a.id)}">تعديل الصلاحيات</button>
+                    <button type="button" class="btn sm ${off ? "" : "ghost"}" data-admtoggle="${esc(a.id)}">${off ? "▶️ تفعيل" : "⛔ إيقاف"}</button>
+                    <button type="button" class="btn sm ghost" data-admpin="${esc(a.id)}">🔑 PIN</button>
+                    ${isMe ? '<span class="muted u-fs125px">متحذفش نفسك</span>' : `<button type="button" class="btn sm red" data-admdel="${esc(a.id)}">حذف</button>`}
+                  </div>`}</td>
+            </tr>`;
+          }).join("") : `<tr><td colspan="6" class="center muted">مفيش مشرفين مسجلين</td></tr>`}
+        </tbody>
+      </table>
+      <p class="muted u-fs125px-m10px00">المستويات: <b>دعم</b> = الطلاب والإعلانات وعرض التقارير والسجل · <b>محتوى</b> = الدعم + المواد والمكتبة ومراجعة محتوى المدرسين · <b>كامل</b> = المحتوى + تسجيل المدرسين وإيقافهم وحذف الطلاب. المدفوعات والإعدادات والمشرفين والحذف النهائي للمدرسين والنسخة الاحتياطية: ليك إنت بس مهما كان المستوى.</p>
+    </div>
+<!-- @@ admin.adminAdminsReadonly | ADMIN_EMAIL,admins,esc,fmtTs,levelOf,levelLabel,myEmail -->
+
+    <div class="card u-bord4pxsolidvaramber">
+      <h2 class="u-fs18px-mt0">🛡️ المشرفين</h2>
+      <p class="muted u-fs13px-m6px00">إدارة المشرفين وصلاحياتهم صلاحية الأدمن الأساسي بس — دي قايمة للقراءة فقط. لو محتاج صلاحية زيادة، كلّم الأدمن الأساسي.</p>
+    </div>
+    <div class="card">
+      <h2 class="u-fs18px-mt0">رقمك السري (PIN)</h2>
+      <p class="muted u-fs13px">الرقم اللي اللوحة بتطلبه منك كل مرة دخول. بيتحفظ مشفّر ومحدش يقدر يقرأه.</p>
+      <div class="fgrid">
+        <div><label class="flabel">الرقم السري الجديد (من 4 لـ 6 أرقام)</label><input id="apc-pin1" type="password" inputmode="numeric" maxlength="6" class="inp ltr" autocomplete="off"></div>
+        <div><label class="flabel">تأكيد الرقم السري</label><input id="apc-pin2" type="password" inputmode="numeric" maxlength="6" class="inp ltr" autocomplete="off"></div>
+      </div>
+      <button type="button" class="btn" id="apc-btn">تغيير الرقم السري</button>
+      <p id="apc-msg" class="msg"></p>
+    </div>
+    <div class="card">
+      <h2 class="u-fs18px-mt0">المشرفين (${admins.length})</h2>
+      <table class="ttable resp">
+        <thead><tr><th>الاسم</th><th>الإيميل</th><th>المستوى</th><th>الحالة</th><th>تاريخ الإضافة</th></tr></thead>
         <tbody>
           ${admins.length ? admins.map((a) => {
             const isSuper = a.id === ADMIN_EMAIL;
             const isMe = a.id === myEmail;
             return `<tr>
-              <td>${esc(a.name || "—")}${isSuper ? ' <span class="chip green">أساسي</span>' : ""}${isMe && !isSuper ? ' <span class="chip">أنت</span>' : ""}</td>
-              <td class="ltr">${esc(a.id)}</td>
-              <td>${esc(a.addedBy || "—")}</td>
-              <td>${a.addedAt ? fmtTs(a.addedAt) : "—"}</td>
-              <td>${isSuper ? '<span class="muted u-fs125px">ميتحذفش</span>'
-                : isMe ? '<span class="muted u-fs125px">متحذفش نفسك</span>'
-                : `<button type="button" class="btn sm red" data-admdel="${esc(a.id)}">حذف</button>`}</td>
+              <td data-h="الاسم">${esc(a.name || "—")}${isSuper ? ' <span class="chip green">أساسي</span>' : ""}${isMe && !isSuper ? ' <span class="chip">أنت</span>' : ""}</td>
+              <td data-h="الإيميل" class="ltr">${esc(a.id)}</td>
+              <td data-h="المستوى">${isSuper ? '<span class="chip green">كل الصلاحيات</span>' : `<span class="chip gray">${esc(levelLabel(levelOf(a)))}</span>`}</td>
+              <td data-h="الحالة">${a.active === false && !isSuper ? '<span class="chip red">موقوف</span>' : '<span class="chip green">نشط</span>'}</td>
+              <td data-h="تاريخ الإضافة">${a.addedAt ? fmtTs(a.addedAt) : "—"}</td>
             </tr>`;
           }).join("") : `<tr><td colspan="5" class="center muted">مفيش مشرفين مسجلين</td></tr>`}
         </tbody>
       </table>
     </div>
+<!-- @@ admin.supervisorDialog | LEVELS,LEVEL_KEYS,OWNER_ONLY,PERM_DEFS,editing,esc,levelOf,permOn -->
+
+    <b class="u-fs17px">${editing ? "تعديل صلاحيات: " + esc(editing.name || editing.id) : "🛡️ إضافة مشرف جديد"}</b>
+    <div class="fgrid u-mt10px">
+      <div><label class="flabel">اسم المشرف</label><input id="sv-name" type="text" class="inp" placeholder="اسم المشرف" value="${editing ? esc(editing.name || "") : ""}"></div>
+      <div><label class="flabel">الإيميل (جيميل)</label><input id="sv-email" type="email" class="inp ltr" dir="ltr" placeholder="admin@gmail.com" value="${editing ? esc(editing.id) : ""}" ${editing ? "disabled" : ""}></div>
+    </div>
+    <label class="flabel u-mt8px">مستوى الصلاحية</label>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+      ${LEVEL_KEYS.map((k) => {
+        const lv = LEVELS[k];
+        const sel = editing ? levelOf(editing) === k : k === "support";
+        return `<label class="card card-sub sv-level u-m0" data-level="${k}" style="cursor:pointer; ${sel ? "border:2px solid var(--primary);" : ""}">
+          <div style="font-size:15px; font-weight:700;"><input type="radio" name="sv-level" value="${k}" ${sel ? "checked" : ""} class="u-accevarprimary"> ${lv.ar}</div>
+          <div class="muted u-fs125px-mt6px">${lv.descAr}</div>
+        </label>`;
+      }).join("")}
+    </div>
+    <label class="flabel u-mt12px">الصلاحيات بالتفصيل (بتتعبّى من المستوى وتقدر تغيّر أي واحدة)</label>
+    <div>
+      ${PERM_DEFS.map((d) => `<label class="btnrow u-aligcenter" style="gap:8px; margin:6px 0;"><input type="checkbox" class="sv-perm u-accevarprimary" data-perm="${d.key}" ${permOn(d.key) ? "checked" : ""}> <span class="u-fs135px">${d.ar}</span></label>`).join("")}
+    </div>
+    <div class="card card-sub" style="margin:10px 0 0; opacity:.75;">
+      <b class="u-fs135px">🔒 للأدمن الأساسي فقط (مش بتتاح لأي مشرف)</b>
+      ${OWNER_ONLY.map((o) => `<div class="muted u-fs125px-mt6px">🔒 ${o.ar}</div>`).join("")}
+    </div>
+    <div class="btnrow u-mt12px"><button type="button" class="btn" id="sv-save">${editing ? "حفظ التعديلات" : "إضافة المشرف"}</button><button type="button" class="btn ghost" id="sv-cancel">إلغاء</button></div>
+    <p class="msg" id="sv-msg"></p>
+<!-- @@ admin.supervisorPinDialog | esc,sv -->
+
+    <b class="u-fs17px">🔑 تغيير الرقم السري — ${esc(sv.name || sv.id)}</b>
+    <p class="muted u-fs13px-m8px0">هتحط رقم سري جديد للمشرف ده، وهو هيستخدمه من أول مرة دخول جاية. ابعتهوله بطريقة آمنة.</p>
+    <div class="fgrid">
+      <div><label class="flabel">الرقم السري الجديد (من 4 لـ 6 أرقام)</label><input id="svp-pin1" type="password" inputmode="numeric" maxlength="6" class="inp ltr" autocomplete="off"></div>
+      <div><label class="flabel">تأكيد الرقم السري</label><input id="svp-pin2" type="password" inputmode="numeric" maxlength="6" class="inp ltr" autocomplete="off"></div>
+    </div>
+    <div class="btnrow u-mt12px"><button type="button" class="btn" id="svp-save">تغيير الرقم السري</button><button type="button" class="btn ghost" id="svp-cancel">إلغاء</button></div>
+    <p class="msg" id="svp-msg"></p>

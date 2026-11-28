@@ -1,8 +1,10 @@
 import { subInfo } from "./subscription.js";
 
 /* تحديد دور المستخدم من السجلات اللي اتقرت له: أدمن أساسي، أدمن إضافي، مدرس، طالب. من غير قراءة ولا DOM. */
-export function roleFromRecords({ uid, isBaseAdmin, adminDoc, teacher, student }) {
+export function roleFromRecords({ uid, isBaseAdmin, adminDoc, teacher, student, studentId }) {
   if (isBaseAdmin) return { role: "admin", profile: null };
+  // مشرف موقوف من الأدمن الأساسي: دور مميز يوريه رسالة واضحة، والقواعد قافلة بياناته
+  if (adminDoc && adminDoc.active === false) return { role: "adminSuspended", profile: { id: uid, ...adminDoc } };
   if (adminDoc) return { role: "admin", profile: { id: uid, ...adminDoc } };
   if (teacher && teacher.active !== false) {
     const profile = { id: uid, ...teacher };
@@ -11,6 +13,6 @@ export function roleFromRecords({ uid, isBaseAdmin, adminDoc, teacher, student }
   }
   // مدرس موقوف من الأدمن: دور مميز عشان تظهر له رسالة واضحة بدل "مش حساب مدرس"
   if (teacher && teacher.active === false) return { role: "teacherSuspended", profile: { id: uid, ...teacher } };
-  if (student) return { role: student.status === "approved" ? "student" : "blocked", profile: { id: uid, ...student } };
+  if (student) return { role: student.status === "approved" ? "student" : "blocked", profile: { id: studentId || uid, ...student } };
   return { role: "unknown", profile: null };
 }

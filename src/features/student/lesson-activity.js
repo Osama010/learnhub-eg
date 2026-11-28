@@ -1,4 +1,4 @@
-import { fbUser } from "../../core/session.js";
+import { fbStudentId, fbUser } from "../../core/session.js";
 import { saveVideoWatch } from "../../main/data.js";
 
 /* ---------- نشاط الطالب في الدرس (للمدرس) ----------
@@ -23,8 +23,8 @@ export function lessonActivity(lesson) {
       if (!dirty || !fbUser) return;
       if (!force && Date.now() - lastFlush < 60000) return;
       dirty = false; lastFlush = Date.now();
-      const body = { ...data, lessonId: lesson.id, teacherId: lesson.teacherId, studentId: fbUser.uid, updatedAt: Date.now() };
-      try { await saveVideoWatch(fbUser.uid + "_" + lesson.id, body); } catch (_) { dirty = true; }
+      const body = { ...data, lessonId: lesson.id, teacherId: lesson.teacherId, studentId: fbStudentId(), updatedAt: Date.now() };
+      try { await saveVideoWatch(fbStudentId() + "_" + lesson.id, body); } catch (_) { dirty = true; }
     },
   };
   sessions.set(lesson.id, s);

@@ -7,14 +7,14 @@
 2. ثبّت إضافة **Live Server** (Ritwick Dey).
 3. كليك يمين على `index.html` ثم **Open with Live Server**، وافتح `http://localhost:5500`.
    (لازم http، مش دوبل كليك على الملف: الـ ES modules والـ Firebase بيحتاجوه.)
-4. بعد أي تعديل اعمل Ctrl+Shift+R. لو لسه القديم ظاهر، غيّر `CACHE` في `sw.js` أو امسح الـ service worker من DevTools > Application.
+4. بعد أي تعديل اعمل Ctrl+Shift+R. لو لسه القديم ظاهر، ارفع رقم الكاش بـ `node scripts/gen-registries.js --bump` أو امسح الـ service worker من DevTools > Application.
 
 > التشغيل المحلي بيكلم Firebase الحقيقي (مشروع tech-for-kids-d1706). جرّب بحساب تجريبي.
 
 ## الهيكل
 ```
 index.html              صفحة الهبوط والدخول العام
-student/ teacher/ admin/  بوابات الأدوار (index.html + portal.js + manifest)
+student/ teacher/ admin/  بوابات الأدوار: index.html و portal.js متولّدين بـ scripts/gen-registries.js من قالب واحد (ماتعدّلهمش بالإيد)، والـ manifest ثابت لكل دور
 src/                    كل شاشة/موديول صفحاته مع بعض: JS + قالب HTML (+ CSS) في نفس الفولدر
   main.js, boot.js      نقطة الدخول (تحميل القوالب ثم تشغيل التطبيق)
   core/                 session (فايربيز والأدوار), router, utils, templates (محرك القوالب), base.css
@@ -27,6 +27,7 @@ src/                    كل شاشة/موديول صفحاته مع بعض: JS 
   main/                 composition root: compose.js بيركّب التنفيذ، data.js واجهة البيانات للشاشات
   shared/               مكونات (كل واحد معاه CSS بتاعه لو محتاج) مشتركة: مشغل الفيديو/PDF، الرسوم والتصدير، الثيم، التنبيهات ...
 assets/ config/ vendor/ docs/   الصور، إعدادات فايربيز، pdf.js، قواعد Firestore
+scripts/                gen-registries.js: مولّد السجلات (templates.json و sw.js ونسخة القواعد)
 tests/                  اختبارات (node)
 sw.js                   service worker
 ```
@@ -39,17 +40,19 @@ sw.js                   service worker
 ## إضافة شاشة جديدة
 1. اعمل ملف في `src/features/<الدور>/` فيه دالة `renderXxx`.
 2. اكتب الـ HTML في نفس الفولدر: `src/features/<الدور>/<الملف>.html` بقالب جديد، وناديه بـ `T()`.
-3. سجّل المسار في `src/core/router.js`، وضيف الملف الجديد في `src/boot.js` لو مش مستورد من حتة تانية.
-4. اسم القالب الجديد لازم يتضاف كمان في `src/templates.json` لو عملت ملف .html جديد، وضيف الملفات في قايمة `SHELL` في `sw.js` وغيّر اسم `CACHE`.
+3. سجّل المسار في `src/core/router.js` — الشاشة بتتحمّل عند الطلب بـ `import()` زي باقي المسارات (مفيش تسجيل في `boot.js`).
+4. شغّل `node scripts/gen-registries.js`: بيحدّث `src/templates.json` وقايمة `SHELL` في `sw.js` وبيطلّع رقم `CACHE` تلقائي (ماتعدّلهمش بالإيد).
 
 ## إضافة شاشة بالعمارة الجديدة
-ضيف `x.presenter.js` جنب `x.js` لأي منطق (فلترة، ترتيب، حسابات، بناء مستندات، تحقق)، وأي كتابة تعدّي على use case جديد في `application/usecases.js` + method في port مناسب في `ports.js` + تنفيذه في `infrastructure/firebase/repositories.js` و`infrastructure/memory/repositories.js`، وغطّيهم في `tests-src` (check-usecases و check-infra).
+ضيف `x.presenter.js` جنب `x.js` لأي منطق (فلترة، ترتيب، حسابات، بناء مستندات، تحقق)، وأي كتابة تعدّي على use case جديد في `application/usecases.js` + method في port مناسب في `ports.js` + تنفيذه في `infrastructure/firebase/repositories.js` و`infrastructure/memory/repositories.js`، وغطّيهم في `tests/` (check-usecases و check-infra).
 
 ## الاختبارات
-من جذر المشروع: `node -r ./tests/lib/legacy-fs.js tests/check-b15.js` (وباقي `check-b*.js`).
+من جذر المشروع شغّل أي ملف بـ `node tests/<الملف>.js` (مثلاً `node tests/check-arch.js`). كل اختبار بيبدأ بـ `check-` ومستقل بنفسه. مفيش خطوة تحضير ولا dependencies.
+
+`tests/check-registries.js` بيتأكد إن الملفات المتولدة (`src/templates.json` و`sw.js` و`docs/firestore-rules.txt`) محدثة؛ لو فشل شغّل `node scripts/gen-registries.js`.
 
 ## القواعد (Firestore rules)
-في `docs/firestore.rules`. لو اتغيرت لازم تتنشر من Firebase Console قبل رفع الموقع.
+المصدر الوحيد هو `docs/firestore.rules`، و`docs/firestore-rules.txt` نسخة متولدة منه بـ `node scripts/gen-registries.js` (ماتعدّلهاش بالإيد). لو القواعد اتغيرت لازم تتنشر من Firebase Console قبل رفع الموقع.
 
 ## الحالة المشتركة (state)
 
@@ -99,4 +102,4 @@ sw.js                   service worker
 - شهادة (`#/teacher/cert/<id>`): نموذج كل جزء فيه بيتعدل (العنوان، المقدمة، الاسم، الصف، النص، المدرس، المادة، التاريخ) مع معاينة حية، وأسباب جاهزة تملا النص. `certificate.presenter.js`. بتتعمل في المتصفح (طباعة A4 أفقي) ومش بتتحفظ على السيرفر.
 - نسخة احتياطية: `backup.presenter.js` (بيشيل أي حقل شكله سر ويحوّل التواريخ). كارت للمدرس في تاب المتابعة (JSON كامل/CSV للطلاب) وكارت للأدمن في تاب السجل. تصدير للحفظ بس، مفيش استرجاع تلقائي، ومفيش ملفات الفيديو/PDF الكبيرة.
 - كلهم قراءة فقط من بيانات المدرس/الأدمن المحمّلة: مفيش use cases جديدة ولا تغيير في قواعد Firestore.
-- الاختبارات: `tests/check-usecases.js` (المنطق والقوالب) و`tests/check-b19.js` (الشاشات كاملة: رسم وأزرار وتبديل المستلم والتنزيل).
+- الاختبارات: `tests/check-usecases.js` (المنطق والقوالب).

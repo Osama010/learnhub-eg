@@ -19,13 +19,20 @@ export const PORTS = {
     "setSuspendedFor",   // (id, teacherId, suspend) -> void  إيقاف/رجوع الطالب عن محتوى مدرس واحد بس
     "createLinked",      // (uid, data, lookup) -> void       طالب أضافه المدرس: مستند + فهرس في دفعة واحدة
     "replaceProfile",    // (newId, data, oldId)               اكتب الملف بالـ uid الجديد وامسح القديم (ربط حساب)
+    "createLinkedPhone", // (uid, data, phone) -> void         طالب موبايل أضافه المدرس: مستند + phoneIndex في دفعة واحدة
+    "registerPhone",     // (uid, data) -> void                تسجيل ذاتي بالموبايل: مستند (pending) + phoneIndex في دفعة واحدة
+    "rotateStudentAuth", // ({sid, phone, newUid, newAlias, prevUid}) -> void  باسورد مؤقت جديد: قفل الحساب القديم وربط الجديد بنفس الملف
+    "removePhoneEverywhere", // (sid, phone) -> void           حذف طالب موبايل: الملف + phoneIndex + كل روابط studentAuth
   ],
   RegistrationIndexRepository: [
-    "get",               // (email) -> data|null
-    "create",            // (email, data) -> void
+    "get",               // (email) -> data|null                 الفهرس العام: status + pinHash/salt بس
+    "getPhone",          // (phone) -> data|null                 phoneIndex: alias + sid + uid الحالي (مقروء قبل الدخول)
+    "getMeta",           // (email) -> data|null                 registrationMeta: studentId/teacherIds (مش عام)
+    "create",            // (email, data, meta) -> void          بينشئ المستندين مع بعض
     "addTeacher",        // (email, teacherId) -> void
     "update",            // (email, patch) -> void
-    "move",              // (oldEmail, newEmail, studentId, fallback) -> void  نقل الفهرس لإيميل جديد مع الحفاظ على الرقم السري
+    "updateMeta",        // (email, patch) -> void
+    "move",              // (oldEmail, newEmail, studentId, fallback) -> void  نقل الفهرس والميتا لإيميل جديد
   ],
   TeacherRepository: [
     "removeContentOf",   // (teacherId) -> {collection: count}  دروس وكويزات وامتحانات وإعلانات وبنك ونوتات ونتايج
@@ -39,7 +46,10 @@ export const PORTS = {
   AdminRepository: [
     "get",               // (email) -> data|null
     "create",            // (email, data) -> void
-    "setPinHash",        // (email, pinHash) -> void
+    "getPin",            // (email) -> {salt, pinHash}|null   مستند الرقم السري (adminPins، مقروء لصاحبه بس)
+    "setPin",            // (email, salt, pinHash) -> void
+    "clearLegacyPin",    // (email) -> void                   مسح pinHash القديم من مستند admins بعد الترحيل
+    "update",            // (email, patch) -> void             تعديل بيانات مشرف (مستوى/صلاحيات/إيقاف)
     "add",               // (email, name, addedBy) -> doc      مشرف جديد (بيرجّع المستند)
     "remove",            // (email) -> void
   ],
@@ -63,6 +73,7 @@ export const PORTS = {
     "createUser",        // (email, password) -> {uid, sendEmailVerification()}   بيعمل حساب Auth ويدخّله تلقائيًا
     "sendPasswordReset", // (email) -> void
     "createManagedUser", // (email) -> {uid, emailSent}   حساب بباسورد عشوائي + إيميل اختيار الباسورد، من غير تسجيل دخول
+    "createManagedUserWithPassword", // (email, password) -> {uid}   حساب بباسورد مؤقت محدد (لطلاب الموبايل)، من غير إيميل ولا تسجيل دخول
   ],
 };
 

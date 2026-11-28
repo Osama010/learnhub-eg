@@ -1,4 +1,5 @@
 import { authErrAr, fbProfile, fbUser } from "../../core/session.js";
+import { showTempPasswordDialog } from "./temp-password.js";
 import { T } from "../../core/templates.js";
 import { bindLangSync } from "../../shared/lang-sync.js";
 import { app, esc } from "../../core/utils.js";
@@ -14,8 +15,8 @@ import { confirmDeleteStudent, renderTransferPage, waLink } from "../../shared/t
 import { getBroadcast, listLessonsOfTeacher, listExamsOfTeacher, listQuizzesOfTeacher, addQuizRaw, dropLessonQuizField } from "../../main/data.js";
 import { listStudentsOfTeacher } from "../../main/data.js";
 import { listAttemptsOfTeacher, listRatingsOfTeacher, listActivityOfTeacher } from "../../main/data.js";
-import { listPendingRequestsOfTeacher } from "../../main/data.js";
-import { GRADES, gradesOfStage, normalizeEgPhone, stageOfGrade } from "../../domain/student.js";
+import { listPendingRequestsOfTeacher, listGradeRequestsOfTeacher, setGradeRequestStatus, deleteGradeRequest, updateStudent } from "../../main/data.js";
+import { GRADES, gradesOfStage, isPhoneAuthEmail, normalizeEgPhone, stageOfGrade } from "../../domain/student.js";
 import { fmtTs } from "../../domain/format.js";
 import { subFmtDate, subInfo, weekStartFriday } from "../../domain/subscription.js";
 import { lessonRatingOf, studentQuizAvgOf } from "../../domain/progress.js";
@@ -110,11 +111,12 @@ export async function teacherLoadLessons() {
 // صورة الطالب الصغيرة في قوائم المدرس (أو أول حرف من اسمه لو مفيش صورة)
 function tAvatarHtml(s) {
   const size = 30;
-  if (s.avatar) return T("teacher.tAvatarHtml", { s, size });
+  if (s.avatar) return T("teacher.tAvatarHtml", { esc, s, size });
   const nm = (s.name || "").trim();
   return T("teacher.tAvatarHtml_2", { esc, nm, size });
 }
 
+let teacherGradeReqs = [];
 export async function renderTeacherDash() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   if (!fbUser) return renderLogin();
@@ -133,6 +135,9 @@ export async function renderTeacherDash() {
     const rq = await listPendingRequestsOfTeacher(fbUser.uid);
     addReqs = rq;
   } catch (_) {}
+  let grqs = [];
+  try { grqs = await listGradeRequestsOfTeacher(fbUser.uid); } catch (_) {}
+  teacherGradeReqs = grqs;
   teacherAddReqs = addReqs;
   try { await loadAboutSettings(); } catch (_) {} // تيذر «عن المهندس» في آخر اللوحة
   try {
@@ -140,7 +145,7 @@ export async function renderTeacherDash() {
     const actSnap = await listActivityOfTeacher(fbUser.uid);
     weekActs = activitiesSince(actSnap, ws);
   } catch (_) {}
-  app.innerHTML = T("teacher.renderTeacherDash_3", { aboutTeaserHtml, addReqs, approved, bcData, broadcastBannerHtml, closing, dashGradeFilter, esc, fbProfile, fbUser, gradesOfStage, honorBoardCard, pending, stageOfGrade, studentQuizAvg, subFmtDate, subInfo, tAvatarHtml, teacherTabs, waLink, weekActs });
+  app.innerHTML = T("teacher.renderTeacherDash_3", { aboutTeaserHtml, addReqs, grqs, approved, bcData, broadcastBannerHtml, closing, dashGradeFilter, esc, fbProfile, fbUser, gradesOfStage, honorBoardCard, pending, stageOfGrade, studentQuizAvg, subFmtDate, subInfo, tAvatarHtml, teacherTabs, waLink, weekActs });
   bindTeacherTabs();
   import("./backup-extras.js").then((m) => m.mountBackupReminder(document.querySelector(".pnav"))).catch(() => {});
   bindAboutTeaser();
@@ -155,8 +160,28 @@ export async function renderTeacherDash() {
   document.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => teacherSuspendToggle(b.dataset.us, false));
   document.querySelectorAll("[data-spop]").forEach((b) => b.onclick = () => teacherShowStudent(b.dataset.spop));
   document.querySelectorAll("[data-snotes]").forEach((b) => b.onclick = () => openStudentNotes(b.dataset.snotes));
+  document.querySelectorAll("[data-grq-ok]").forEach((b) => b.onclick = () => teacherAnswerGradeReq(b.dataset.grqOk, true));
+  document.querySelectorAll("[data-grq-no]").forEach((b) => b.onclick = () => teacherAnswerGradeReq(b.dataset.grqNo, false));
   document.querySelectorAll("[data-dgf]").forEach((b) => b.onclick = () => { set_dashGradeFilter(b.dataset.dgf); renderTeacherDash(); });
   window.scrollTo(0, 0);
+}
+
+/* الرد على طلب تغيير صف: القبول بينقل الطالب للصف الجديد ويحذف الطلب، والرفض بيسجّله للطالب */
+async function teacherAnswerGradeReq(studentId, accept) {
+  const r = teacherGradeReqs.find((x) => x.id === studentId);
+  if (!r) return;
+  if (accept && !confirm(`نقل ${r.studentName || "الطالب"} من «${r.fromGrade}» لـ «${r.toGrade}»؟`)) return;
+  try {
+    if (accept) {
+      await updateStudent(studentId, { grade: r.toGrade });
+      await deleteGradeRequest(studentId);
+      showToast(`اتنقل ${r.studentName || "الطالب"} لـ «${r.toGrade}» ✅`, "good");
+    } else {
+      await setGradeRequestStatus(studentId, { status: "rejected", answeredAt: serverNow(), answeredBy: (fbProfile && fbProfile.name) || "المدرس" });
+      showToast("اترفض الطلب.", "good");
+    }
+    renderTeacherDash();
+  } catch (e) { showToast("مشكلة: " + (e.message || e), "bad"); }
 }
 
 // بوب-أب تفاصيل الطالب: بياناته + سجل كويزاته وامتحاناته + واتساب للطالب وولي أمره + تعديل رقم ولي الأمر
@@ -219,6 +244,15 @@ async function teacherSetStatus(id, status) {
 async function teacherResetStudent(id) {
   const s = teacherCache.find((x) => x.id === id);
   if (!s) return;
+  if (isPhoneAuthEmail(s.email)) {
+    // طالب بالموبايل: باسورد مؤقت جديد (6 أرقام) بيتعرض للمدرس مرة واحدة، والطالب لازم يغيّره أول دخول. الملف والنتايج مابيتغيروش
+    if (!confirm(`هتولّد باسورد مؤقت جديد لـ ${s.name}. الباسورد القديم هيتقفل فورًا. موافق؟`)) return;
+    try {
+      const r = await useCases.resetStudentTempPassword(s);
+      showTempPasswordDialog({ name: s.name, phone: s.phone, temp: r.tempPassword, reset: true });
+    } catch (e) { alert(e && e.code ? authErrAr(e) : "مشكلة: " + (e.message || e)); }
+    return;
+  }
   if (!confirm(`هيتبعت إيميل إعادة ضبط الباسورد لـ ${s.email}. موافق؟`)) return;
   try {
     await useCases.sendPasswordReset(s.email);

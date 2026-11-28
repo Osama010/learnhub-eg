@@ -23,6 +23,28 @@ export const updateLookup = (email, data) => lk(email).update(data);
 export const batchUpdateLookup = (batch, email, data) => batch.update(lk(email), data);
 export const batchSetLookup = (batch, email, data) => batch.set(lk(email), data);
 export const batchDeleteLookup = (batch, email) => batch.delete(lk(email));
+
+/* registrationMeta: البيانات الحساسة للفهرس (studentId/teacherIds) — مش مقروءة للعموم زي registrationLookup */
+const mt = (email) => db.registrationMeta().doc(email);
+export const getLookupMeta = (email) => mt(email).get().then(one);
+export const updateLookupMeta = (email, data) => mt(email).update(data);
+export const batchSetLookupMeta = (batch, email, data) => batch.set(mt(email), data);
+export const batchDeleteLookupMeta = (batch, email) => batch.delete(mt(email));
+
+/* phoneIndex/{phone}: رقم الموبايل → لاحقة الدخول الحالية (alias) + ملف الطالب (sid) + حساب Auth الحالي (uid).
+   مقروء للعموم قبل تسجيل الدخول (صفحة الدخول بتحلّ الرقم لإيميل صناعي). مفيهوش بيانات شخصية. */
+const px = (phone) => db.phoneIndex().doc(phone);
+export const getPhoneIndex = (phone) => px(phone).get().then(one);
+export const batchSetPhoneIndex = (batch, phone, data) => batch.set(px(phone), data);
+export const batchUpdatePhoneIndex = (batch, phone, data) => batch.update(px(phone), data);
+
+/* studentAuth/{uid}: ربط حساب Auth الحالي بملف الطالب الأصلي (sid) بعد تدوير الباسورد المؤقت.
+   غياب المستند = الحساب أصلي (uid هو نفسه رقم الملف). disabled: الحساب اتلغى بعد تدوير. */
+const sa = (uid) => db.studentAuth().doc(uid);
+export const getStudentAuthMap = (uid) => sa(uid).get().then(one);
+export const batchSetStudentAuth = (batch, uid, data) => batch.set(sa(uid), data);
+export const batchDeletePhoneIndex = (batch, phone) => batch.delete(px(phone));
+export const batchDeleteStudentAuth = (batch, uid) => batch.delete(sa(uid));
 /** حذف كل مستندات collection الخاصة بطالب (على دفعات 400) وترجيع عددها. */
 export async function wipeByStudent(col, studentId) {
   const snap = await db[col]().where("studentId", "==", studentId).get();

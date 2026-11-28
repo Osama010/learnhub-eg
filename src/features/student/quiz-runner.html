@@ -37,8 +37,8 @@
     </div>
     ${closing()}
 <!-- @@ student.qImgHtml | q -->
-<img src="${q.img}" alt="صورة السؤال" style="max-width:100%; border-radius:12px; margin:0 0 10px; display:block;">
-<!-- @@ student.sShowResult | closing,esc,given,isExam,item,pct,qImgHtml,questions,results,sCorrectText,sGivenText,score,studentTabs -->
+<img src="${esc(q.img)}" alt="صورة السؤال" style="max-width:100%; border-radius:12px; margin:0 0 10px; display:block;">
+<!-- @@ student.sShowResult | closing,esc,given,isExam,retaken,item,pct,qImgHtml,questions,results,sCorrectText,sGivenText,score,studentTabs -->
 
     <div class="hdr">
       <h1>نتيجتك: ${score} من ${questions.length} (${pct}%)</h1>
@@ -52,6 +52,10 @@
         ${!isExam ? `<button type="button" class="btn" id="sr-retry">إعادة الكويز</button>` : ""}
         <a class="btn ghost" href="#/student/quizexams">رجوع للكويزات والامتحانات</a>
       </div>
+    </div>
+    <div class="card" style="margin-top:14px; border:2px solid var(--amber); background:var(--amber-soft);">
+      <b class="u-fs145px">🔒 درجتك اتحفظت من أول محاولة</b>
+      <p class="muted" style="font-size:13px; margin:6px 0 0;">${retaken ? "دي إعادة للمراجعة والتدريب — درجتك الأولى هي اللي بتفضل محفوظة في تقريرك ولوحة الشرف." : "تقدر تعيد الحل للمراجعة والتدريب، بس درجتك الأولى هي اللي بتفضل محفوظة في تقريرك ولوحة الشرف."}</p>
     </div>
     ${questions.map((q, i) => `
     <div class="card" style="border-right:4px solid ${results[i].correct ? "#16a34a" : "#dc2626"};">

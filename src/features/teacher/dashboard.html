@@ -23,15 +23,15 @@
   </div>
 <!-- @@ teacher.tLessonRatingHtml | r -->
 <div class="muted u-fs12px-m4px0">⭐ ${r.avg} من 5 (${r.count} ${r.count === 1 ? "تقييم" : "تقييمات"})</div>
-<!-- @@ teacher.tAvatarHtml | s,size -->
-<img src="${s.avatar}" alt="" style="width:${size}px; height:${size}px; border-radius:50%; object-fit:cover; display:inline-block; vertical-align:middle; margin-left:6px; border:2px solid var(--primary-soft);">
+<!-- @@ teacher.tAvatarHtml | esc,s,size -->
+<img src="${esc(s.avatar)}" alt="" style="width:${size}px; height:${size}px; border-radius:50%; object-fit:cover; display:inline-block; vertical-align:middle; margin-left:6px; border:2px solid var(--primary-soft);">
 <!-- @@ teacher.tAvatarHtml_2 | esc,nm,size -->
 <span style="width:${size}px; height:${size}px; border-radius:50%; background:var(--primary); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; vertical-align:middle; margin-left:6px;">${esc(nm ? nm[0] : "؟")}</span>
 <!-- @@ teacher.renderTeacherDash |  -->
 <div class="spin">بنحمل طلابك...</div>
 <!-- @@ teacher.renderTeacherDash_2 | e,esc -->
 <p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
-<!-- @@ teacher.renderTeacherDash_3 | aboutTeaserHtml,addReqs,approved,bcData,broadcastBannerHtml,closing,dashGradeFilter,esc,fbProfile,fbUser,gradesOfStage,honorBoardCard,pending,stageOfGrade,studentQuizAvg,subFmtDate,subInfo,tAvatarHtml,teacherTabs,waLink,weekActs -->
+<!-- @@ teacher.renderTeacherDash_3 | aboutTeaserHtml,addReqs,grqs,approved,bcData,broadcastBannerHtml,closing,dashGradeFilter,esc,fbProfile,fbUser,gradesOfStage,honorBoardCard,pending,stageOfGrade,studentQuizAvg,subFmtDate,subInfo,tAvatarHtml,teacherTabs,waLink,weekActs -->
 
     <div class="hdr">
       <h1>أهلاً ${esc(fbProfile ? fbProfile.name : "بيك")} 👋</h1>
@@ -65,6 +65,15 @@
       <div class="statcard"><div class="num">${pending.length}</div><div class="lbl">طلبات جديدة</div></div>
     </div>
     ${honorBoardCard(approved, weekActs)}
+    ${grqs.length ? `
+    <div class="card u-bord4pxsolidvaramber">
+      <h2 class="u-fs18px-mt0">طلبات تغيير الصف (${grqs.length})</h2>
+      <p class="muted u-fs125px-m006px">الموافقة بتنقل الطالب بكل بياناته ودرجاته للصف الجديد على طول، والطلب بيوصل كمان للأدمن.</p>
+      ${grqs.map((r) => `<div class="btnrow u-justspacebetween-bord1pxsolidvarline-p8px0">
+        <span><b>${esc(r.studentName || "طالب")}</b> <span class="muted u-fs125px">من ${esc(r.fromGrade)} إلى ${esc(r.toGrade)}</span>${r.reason ? `<div class="muted u-fs12px">${esc(r.reason)}</div>` : ""}</span>
+        <span><button type="button" class="btn sm" data-grq-ok="${esc(r.id)}">قبول</button> <button type="button" class="btn sm red" data-grq-no="${esc(r.id)}">رفض</button></span>
+      </div>`).join("")}
+    </div>` : ""}
     ${addReqs.length ? `
     <div class="card u-bord4pxsolidvaramber">
       <h2 class="u-fs18px-mt0">🙋 طلبات طلاب عاوزين يضيفوك (${addReqs.length})</h2>
@@ -115,7 +124,7 @@
                 <div class="btnrow">
                   <a class="btn sm green" target="_blank" href="${waLink(s.phone, "أهلاً " + s.name + "، معاك مدرسك من منصة الدروس.")}">واتساب</a>
                   <button type="button" class="btn sm ghost" data-snotes="${s.id}">📝 ملاحظات</button>
-                  <button type="button" class="btn sm ghost" data-rs="${s.id}">${s.addedBy ? "📧 إعادة إرسال لينك الباسورد" : "إعادة ضبط الباسورد"}</button>
+                  <button type="button" class="btn sm ghost" data-rs="${s.id}">${/@phone\.elmestar\.app$/.test(s.email || "") ? "🔑 باسورد مؤقت جديد" : s.addedBy ? "📧 إعادة إرسال لينك الباسورد" : "إعادة ضبط الباسورد"}</button>
                   ${sus ? `<button type="button" class="btn sm" data-us="${s.id}">▶️ إلغاء الإيقاف</button>` : `<button type="button" class="btn sm ghost" data-ss="${s.id}">⛔ إيقاف مؤقت</button>`}
                   <button type="button" class="btn sm red" data-dl="${s.id}">حذف نهائي</button>
                 </div>
@@ -184,3 +193,15 @@
 <div class="spin">بنحمل طلابك...</div>
 <!-- @@ teacher.renderTeacherTransfer_2 | e,esc -->
 <p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
+<!-- @@ teacher.tempPasswordDialog | esc,name,phone,reset,temp,waUrl -->
+<div class="detailcard" style="max-width:420px;text-align:center;">
+  <h3>${reset ? "باسورد مؤقت جديد" : "اتضاف الطالب ✅"}</h3>
+  <p class="muted u-fs13px">${esc(name)} — يدخل برقم <b class="ltr">${esc(phone)}</b></p>
+  <div style="font-size:34px;font-weight:900;letter-spacing:6px;direction:ltr;margin:12px 0;" id="tp-code">${esc(temp)}</div>
+  <p class="muted u-fs125px">الباسورد ده بيظهر هنا مرة واحدة بس ومش متخزن. ابعته للطالب دلوقتي، وهو لازم يغيّره أول ما يدخل.${reset ? " الباسورد القديم اتقفل." : ""}</p>
+  <div class="btnrow u-justcenter-mt12px">
+    <button type="button" class="btn sm" id="tp-copy">📋 نسخ</button>
+    ${waUrl ? `<a class="btn sm green" target="_blank" href="${waUrl}">💬 ابعته واتساب</a>` : ""}
+    <button type="button" class="btn sm ghost" id="tp-close">تمام</button>
+  </div>
+</div>

@@ -2,9 +2,12 @@ import { fbProfile, fbRole, set_fbRole, signOut } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { app } from "../../core/utils.js";
 import { closing } from "../../shared/common.js";
-import { renderParentPhoneGate } from "./first-login.js";
+import { renderForcePasswordChange, renderParentPhoneGate } from "./first-login.js";
 import { renderStudentDash } from "./home.js";
 import { bailIfSignedOut } from "../../shared/toast.js";
+import { getTeacherContact, getTeacherPublic } from "../../main/data.js";
+import { waLink } from "../../shared/transfer.js";
+import { esc } from "../../core/utils.js";
 import { studentGateView } from "./gate.presenter.js";
 
 /* ---------- بوابة الطالب ----------
@@ -14,10 +17,23 @@ import { studentGateView } from "./gate.presenter.js";
 export async function renderStudentHome() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   const gate = studentGateView({ role: fbRole, profile: fbProfile });
+  if (gate.view === "force-password") return renderForcePasswordChange();
   if (gate.view === "blocked") {
     const st = gate.status;
     const isSus = gate.suspended;
-    app.innerHTML = T("student.renderStudentHome", { closing, isSus, st });
+    // طالب pending: زرار واتساب لكل مدرس اختاره عشان يفعّل حسابه (الرقم من teacherContact، مسموح للطالب يقراه)
+    let waContacts = [];
+    if (st === "pending" && fbProfile && (fbProfile.teacherIds || []).length) {
+      const list = await Promise.all((fbProfile.teacherIds || []).map(async (tid) => {
+        try {
+          const [pub, contact] = await Promise.all([getTeacherPublic(tid).catch(() => null), getTeacherContact(tid).catch(() => null)]);
+          const phone = contact && contact.on !== false ? String(contact.phone || "") : "";
+          return { name: (pub && pub.name) || "مدرسك", url: phone ? waLink(phone, "أنا " + (fbProfile.name || "") + "، سجلت في المنصة برقم " + (fbProfile.phone || "") + " ومحتاج تفعيل حسابي.") : "" };
+        } catch (_) { return null; }
+      }));
+      waContacts = list.filter((x) => x && x.url);
+    }
+    app.innerHTML = T("student.renderStudentHome", { closing, esc, isSus, st, waContacts });
     document.getElementById("so").onclick = signOut;
     return;
   }

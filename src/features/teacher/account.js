@@ -19,7 +19,7 @@ import { avatarFileError, avatarOf, nameOf, squareCrop } from "./account.present
 function tMyAvatar(size) {
   const av = avatarOf(fbProfile);
   const nm = nameOf(fbProfile);
-  if (av) return T("teacher.tMyAvatar", { av, size });
+  if (av) return T("teacher.tMyAvatar", { av: esc(av), size });
   return T("teacher.tMyAvatar_2", { esc, nm, size });
 }
 

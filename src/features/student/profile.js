@@ -9,6 +9,6 @@ import { avatarModel } from "./profile.presenter.js";
    الطالب مسموح له يعدل مستنده طالما status/email/teacherIds زي ما هما. */
 export function sAvatarHtml(size) {
   const { av, nm, hasPhoto } = avatarModel(fbProfile);
-  if (hasPhoto) return T("student.sAvatarHtml", { av, size });
+  if (hasPhoto) return T("student.sAvatarHtml", { av: esc(av), size });
   return T("student.sAvatarHtml_2", { esc, nm, size });
 }

@@ -55,6 +55,13 @@ export function renderTeacherSuspended() {
   document.getElementById("so").onclick = signOut;
 }
 
+/* شاشة المشرف الموقوف من الأدمن الأساسي */
+export function renderAdminSuspended() {
+  if (bailIfSignedOut()) return;
+  app.innerHTML = T("app.renderAdminSuspended", { closing });
+  document.getElementById("so").onclick = signOut;
+}
+
 /* شاشة المدرس اللي اشتراكه انتهى — يشوف الرسالة دي بدل لوحته، ومحتواه بيتقفل على طلابه */
 export function renderTeacherSubExpired() {
   if (bailIfSignedOut()) return;

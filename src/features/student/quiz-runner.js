@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
@@ -56,7 +56,7 @@ export async function renderStudentTake(id, isExam) {
     // وضع الامتحان بيتحمّل بس لما المدرس يفعّله (مش بيتقل على باقي الكويزات)
     try {
       const { startExamMode } = await import("./exam-mode.js");
-      startExamMode({ uid: fbUser.uid, item, questions, isExam, gather: () => sGather(questions), submit: (force) => sSubmit(item, questions, isExam, force) });
+      startExamMode({ uid: fbStudentId(), item, questions, isExam, gather: () => sGather(questions), submit: (force) => sSubmit(item, questions, isExam, force) });
     } catch (e) { console.warn("وضع الامتحان مش شغال", e); }
   }
 }
@@ -101,27 +101,31 @@ async function sSubmit(item, questions, isExam, force) {
     m.className = "msg bad"; m.textContent = "جاوب على سؤال " + (missing + 1) + " الأول.";
     return false;
   }
-  const graded = gradeSubmission({ questions, given, item, isExam, studentId: fbUser.uid, studentName: fbProfile && fbProfile.name, now: serverNow(), gradeOne: sGradeOne });
+  const graded = gradeSubmission({ questions, given, item, isExam, studentId: fbStudentId(), studentName: fbProfile && fbProfile.name, now: serverNow(), gradeOne: sGradeOne });
   const { results, score, docId, data } = graded;
+  // الدرجة بتتحفظ من أول محاولة بس (القواعد بتقفل تعديلها) — إعادة الحل للمراجعة والتدريب
+  const retaken = (studentData.attempts || []).some((x) => (isExam ? x.examId === item.id : x.quizId === item.id));
   const btn = document.getElementById("sq-submit");
   btn.disabled = true;
-  try {
-    await useCases.submitAttempt(docId, data);
-  } catch (e) {
-    btn.disabled = false;
-    m.className = "msg bad"; m.textContent = "مشكلة في الحفظ: " + (e.message || e);
-    return false;
+  if (!retaken) {
+    try {
+      await useCases.submitAttempt(docId, data);
+    } catch (e) {
+      btn.disabled = false;
+      m.className = "msg bad"; m.textContent = "مشكلة في الحفظ: " + (e.message || e);
+      return false;
+    }
   }
-  // أول نجاح في الاختبار ده (50%+) بيسجل نقاط ونشاط للسلسلة ولوحة الشرف — إعادة النجاح ما بتتحسبش
-  if (earnsQuizPoints({ attempts: studentData.attempts, item, isExam, score, total: questions.length })) sPingActivity("quiz", item.id, item.teacherId, 20);
-  sShowResult(item, questions, results, isExam, given);
+  // أول نجاح في الاختبار ده (50%+) بيسجل نقاط ونشاط للسلسلة ولوحة الشرف — إعادة الحل ما بتتحسبش
+  if (!retaken && earnsQuizPoints({ attempts: studentData.attempts, item, isExam, score, total: questions.length })) sPingActivity("quiz", item.id, item.teacherId, 20);
+  sShowResult(item, questions, results, isExam, given, retaken);
   return true;
 }
 
-function sShowResult(item, questions, results, isExam, given) {
+function sShowResult(item, questions, results, isExam, given, retaken) {
   const score = results.filter((r) => r.correct).length;
   const pct = Math.round((score / questions.length) * 100);
-  app.innerHTML = T("student.sShowResult", { closing, esc, given, isExam, item, pct, qImgHtml, questions, results, sCorrectText, sGivenText, score, studentTabs });
+  app.innerHTML = T("student.sShowResult", { closing, esc, given, isExam, item, pct, qImgHtml, questions, results, retaken, sCorrectText, sGivenText, score, studentTabs });
   bindStudentTabs();
   const r = document.getElementById("sr-retry");
   if (r) r.onclick = () => renderStudentTake(item.id, isExam);

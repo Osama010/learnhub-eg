@@ -1,40 +1,15 @@
-import { closeLoginModal } from "../features/auth/login.js";
-import { PORTAL, PORTAL_INFO, fbReady, fbRole, fbUser, set_fbRole, signOut } from "./session.js";
+import { closeLoginModal, renderLogin } from "../features/auth/login.js";
+import { PORTAL, PORTAL_INFO, fbProfile, fbReady, fbRole, fbUser, set_fbRole, signOut } from "./session.js";
 import { T } from "./templates.js";
 import { app, esc } from "./utils.js";
-import { renderAdmin } from "../features/admin/shell.js";
 import { needsEmailVerify, renderVerifyGate } from "../features/auth/email-verify.js";
-import { renderLogin } from "../features/auth/login.js";
-import { renderRegister } from "../features/auth/register.js";
-import { renderTeacherSignup } from "../features/auth/teacher-signup.js";
 import { renderLanding } from "../features/landing/landing.js";
-import { renderStudentAnalytics } from "../features/student/analytics.js";
-import { renderStudentAnn } from "../features/student/announcements.js";
-import { renderStudentHome } from "../features/student/gate.js";
-import { renderStudentGrades } from "../features/student/grades.js";
-import { renderStudentLesson } from "../features/student/lesson.js";
-import { renderStudentLibrary } from "../features/student/library.js";
-import { renderStudentMistakes } from "../features/student/mistakes.js";
-import { renderStudentTake } from "../features/student/quiz-runner.js";
-import { renderStudentQuizExams } from "../features/student/quizzes.js";
-import { renderStudentProfile } from "../features/student/teachers.js";
-import { renderStudentUpcoming } from "../features/student/upcoming.js";
-import { renderTeacherProfile } from "../features/teacher/account.js";
-import { renderTeacherAnalytics } from "../features/teacher/analytics.js";
-import { renderTeacherAnnouncements } from "../features/teacher/announcements.js";
-import { renderTeacherDash, renderTeacherTransfer } from "../features/teacher/dashboard.js";
-import { renderTeacherAddStudents } from "../features/teacher/add-students.js";
-import { renderTeacherLessonView } from "../features/teacher/lesson-preview.js";
-import { renderTeacherLessons } from "../features/teacher/lessons.js";
-import { renderTeacherReports } from "../features/teacher/reports.js";
-import { renderAboutPage, renderTeacherSubExpired, renderTeacherSuspended } from "../shared/pwa.js";
+import { renderAboutPage, renderAdminSuspended, renderTeacherSubExpired, renderTeacherSuspended } from "../shared/pwa.js";
 import { rolePortal } from "../domain/student.js";
-import { renderTeacherBulk } from "../features/teacher/bulk-message.js";
-import { renderTeacherFollow } from "../features/teacher/follow.js";
-import { renderTeacherParentReport } from "../features/teacher/parent-report.js";
-import { renderTeacherCertificate } from "../features/teacher/certificate.js";
 
-/* ---------- الراوتر ---------- */
+/* ---------- الراوتر ----------
+   الشاشات بتتحمّل عند الطلب بـ import() (أول ما الطالب/المدرس/الأدمن يفتح الشاشة، مش عند التشغيل).
+   الدخول والهبوط والبوابات بتفضل متصلة مباشرة لأنها أول حاجة بتظهر. */
 function renderWrongPortal() {
   const info = PORTAL_INFO[PORTAL] || {};
   const mine = rolePortal(fbRole);
@@ -50,71 +25,74 @@ export function route() {
   // مفيش صفحة اختيار دور: #/login من الرابط الرئيسي بيرجع لصفحة الهبوط (الدخول نافذة فيها)
   if (!PORTAL && !fbUser && h === "#/login") { try { history.replaceState(null, "", location.pathname + location.search); } catch (_) { location.hash = ""; } return renderLanding(); }
   if (!PORTAL && !fbUser && (location.hash === "" || location.hash === "#" || location.hash === "#/")) return renderLanding();
-  if (h === "#/teacher-request") return (!PORTAL || PORTAL === "teacher") ? renderTeacherSignup() : renderLogin();
+  if (h === "#/teacher-request") return (!PORTAL || PORTAL === "teacher") ? import("../features/auth/teacher-signup.js").then((m) => m.renderTeacherSignup()) : renderLogin();
   // صفحات عامة من غير دخول: صفحة المدرس ولينك الدعوة (بتتحمّل عند الطلب بس)
   if (h.startsWith("#/t/")) { const id = decodeURIComponent(h.slice(4)); return import("../features/public/teacher-page.js").then((m) => m.renderTeacherPage(id)); }
   if (h.startsWith("#/p/")) { const code = decodeURIComponent(h.slice(4)); return import("../features/public/parent-page.js").then((m) => m.renderParentPage(code)); }
   if (h.startsWith("#/join/") && !fbUser) { const id = decodeURIComponent(h.slice(7)); return import("../features/public/teacher-page.js").then((m) => m.renderJoin(id, (x) => { location.hash = x; })); }
-  if (h === "#/register") return (!PORTAL || PORTAL === "student") ? renderRegister() : renderLogin();
+  if (h === "#/register") return (!PORTAL || PORTAL === "student") ? import("../features/auth/register.js").then((m) => m.renderRegister()) : renderLogin();
   if (h === "#/login" || h === "#/" || h === "") return fbUser ? routeByRole() : renderLogin();
   if (!fbUser) return renderLogin();
   // بوابة دور: حساب من دور تاني يوقف هنا برسالة واضحة (الحماية الحقيقية في القواعد)
   if (PORTAL && rolePortal(fbRole) && rolePortal(fbRole) !== PORTAL) return renderWrongPortal();
   if (fbRole === "teacherSuspended") return renderTeacherSuspended();
+  if (fbRole === "adminSuspended") return renderAdminSuspended();
   if (fbRole === "teacherSubExpired") return renderTeacherSubExpired();
   // بوابة تأكيد الإيميل: حساب جديد لسه مفعّلش إيميله يقف هنا مهما كان الرابط
   if (needsEmailVerify()) return renderVerifyGate();
   if (h === "#/about") return renderAboutPage();
   if (fbRole === "admin") {
-    if (h.startsWith("#/admin")) return renderAdmin(h);
-    return renderAdmin("#/admin/analytics");
+    if (h.startsWith("#/admin")) return import("../features/admin/shell.js").then((m) => m.renderAdmin(h));
+    return import("../features/admin/shell.js").then((m) => m.renderAdmin("#/admin/analytics"));
   }
   if (fbRole === "teacher") {
-    if (h === "#/teacher/profile") return renderTeacherProfile();
-    if (h === "#/teacher/reports") return renderTeacherReports();
-    if (h === "#/teacher/analytics") return renderTeacherAnalytics();
-    if (h === "#/teacher/transfer") return renderTeacherTransfer();
-    if (h === "#/teacher/add-students") return renderTeacherAddStudents();
-    if (h === "#/teacher/announcements") return renderTeacherAnnouncements();
-    if (h === "#/teacher/bulk") return renderTeacherBulk();
-    if (h === "#/teacher/follow") return renderTeacherFollow();
-    if (h.startsWith("#/teacher/preport/")) return renderTeacherParentReport(decodeURIComponent(h.slice("#/teacher/preport/".length)));
-    if (h.startsWith("#/teacher/cert/")) return renderTeacherCertificate(decodeURIComponent(h.slice("#/teacher/cert/".length)));
+    if (h === "#/teacher/profile") return import("../features/teacher/account.js").then((m) => m.renderTeacherProfile());
+    if (h === "#/teacher/reports") return import("../features/teacher/reports.js").then((m) => m.renderTeacherReports());
+    if (h === "#/teacher/analytics") return import("../features/teacher/analytics.js").then((m) => m.renderTeacherAnalytics());
+    if (h === "#/teacher/transfer") return import("../features/teacher/dashboard.js").then((m) => m.renderTeacherTransfer());
+    if (h === "#/teacher/add-students") return import("../features/teacher/add-students.js").then((m) => m.renderTeacherAddStudents());
+    if (h === "#/teacher/announcements") return import("../features/teacher/announcements.js").then((m) => m.renderTeacherAnnouncements());
+    if (h === "#/teacher/bulk") return import("../features/teacher/bulk-message.js").then((m) => m.renderTeacherBulk());
+    if (h === "#/teacher/follow") return import("../features/teacher/follow.js").then((m) => m.renderTeacherFollow());
+    if (h.startsWith("#/teacher/preport/")) return import("../features/teacher/parent-report.js").then((m) => m.renderTeacherParentReport(decodeURIComponent(h.slice("#/teacher/preport/".length))));
+    if (h.startsWith("#/teacher/cert/")) return import("../features/teacher/certificate.js").then((m) => m.renderTeacherCertificate(decodeURIComponent(h.slice("#/teacher/cert/".length))));
     if (h.startsWith("#/teacher/lesson/")) {
       const lid = decodeURIComponent(h.slice("#/teacher/lesson/".length));
-      return renderTeacherLessonView(lid);
+      return import("../features/teacher/lesson-preview.js").then((m) => m.renderTeacherLessonView(lid));
     }
     if (h.startsWith("#/teacher/lessons")) {
       const st = decodeURIComponent(h.slice("#/teacher/lessons".length).replace(/^\//, "") || "");
-      return renderTeacherLessons(st || null);
+      return import("../features/teacher/lessons.js").then((m) => m.renderTeacherLessons(st || null));
     }
-    return renderTeacherDash();
+    return import("../features/teacher/dashboard.js").then((m) => m.renderTeacherDash());
   }
   if (fbRole === "student") {
-    if (h === "#/student") return renderStudentHome();
-    if (h === "#/student/quizexams") return renderStudentQuizExams();
-    if (h === "#/student/upcoming") return renderStudentUpcoming();
+    // باسورد مؤقت: أي رابط بيروح لبوابة تغيير الباسورد الإجباري الأول (القواعد كمان قافلة المحتوى)
+    if (fbProfile && fbProfile.mustChangePassword) return import("../features/student/gate.js").then((m) => m.renderStudentHome());
+    if (h === "#/student") return import("../features/student/gate.js").then((m) => m.renderStudentHome());
+    if (h === "#/student/quizexams") return import("../features/student/quizzes.js").then((m) => m.renderStudentQuizExams());
+    if (h === "#/student/upcoming") return import("../features/student/upcoming.js").then((m) => m.renderStudentUpcoming());
     if (h === "#/student/review" || h === "#/student/review/all") return import("../features/student/srs.js").then((m) => m.renderStudentReview(h.endsWith("/all") ? "all" : "due"));
     if (h === "#/student/examnight") return import("../features/student/srs.js").then((m) => m.renderExamNight());
-    if (h === "#/student/mistakes") return renderStudentMistakes();
-    if (h === "#/student/library") return renderStudentLibrary();
-    if (h === "#/student/ann") return renderStudentAnn();
-    if (h === "#/student/grades") return renderStudentGrades();
-    if (h === "#/student/analytics") return renderStudentAnalytics();
-    if (h === "#/student/profile") return renderStudentProfile();
+    if (h === "#/student/mistakes") return import("../features/student/mistakes.js").then((m) => m.renderStudentMistakes());
+    if (h === "#/student/library") return import("../features/student/library.js").then((m) => m.renderStudentLibrary());
+    if (h === "#/student/ann") return import("../features/student/announcements.js").then((m) => m.renderStudentAnn());
+    if (h === "#/student/grades") return import("../features/student/grades.js").then((m) => m.renderStudentGrades());
+    if (h === "#/student/analytics") return import("../features/student/analytics.js").then((m) => m.renderStudentAnalytics());
+    if (h === "#/student/profile") return import("../features/student/teachers.js").then((m) => m.renderStudentProfile());
     if (h.startsWith("#/student/lesson/")) {
       const lid = decodeURIComponent(h.slice("#/student/lesson/".length));
-      return renderStudentLesson(lid);
+      return import("../features/student/lesson.js").then((m) => m.renderStudentLesson(lid));
     }
     if (h.startsWith("#/student/quiz/")) {
       const qid = decodeURIComponent(h.slice("#/student/quiz/".length));
-      return renderStudentTake(qid, false);
+      return import("../features/student/quiz-runner.js").then((m) => m.renderStudentTake(qid, false));
     }
     if (h.startsWith("#/student/exam/")) {
       const eid = decodeURIComponent(h.slice("#/student/exam/".length));
-      return renderStudentTake(eid, true);
+      return import("../features/student/quiz-runner.js").then((m) => m.renderStudentTake(eid, true));
     }
-    return renderStudentHome();
+    return import("../features/student/gate.js").then((m) => m.renderStudentHome());
   }
   renderLogin();
 }

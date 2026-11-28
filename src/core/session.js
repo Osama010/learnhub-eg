@@ -2,7 +2,7 @@ import { route } from "./router.js";
 import { clearAdminPinSession } from "../features/auth/admin-pin.js";
 import { loadAppSettings } from "../shared/terms.js";
 import { roleFromRecords } from "../domain/role.js";
-import { getAdmin, getStudent, getTeacher, onAuthChange, openSession, signOutUser } from "../main/data.js";
+import { getAdmin, getStudent, getStudentAuthMap, getTeacher, onAuthChange, openSession, signOutUser } from "../main/data.js";
 
 /* ---------- المصادقة والأدوار ----------
    الأدوار: admin (الأدمن - صاحب المنصة) | teacher (مدرس سجله الأدمن) | student (طالب)
@@ -40,16 +40,23 @@ export function initFirebase() {
 export async function resolveRole(u) {
   try {
     const isBaseAdmin = u.email === ADMIN_EMAIL;
-    let adminDoc = null, teacher = null, student = null;
+    let adminDoc = null, teacher = null, student = null, studentDocId = u.uid;
     if (!isBaseAdmin) {
       // مشرف إضافي: إيميله مسجل في مجموعة admins
       try { adminDoc = await getAdmin((u.email || "").toLowerCase()); } catch (_) {}
       if (!adminDoc) {
         teacher = await getTeacher(u.uid);
         if (!teacher) student = await getStudent(u.uid);
+        // طالب موبايل بحساب متدوّر (باسورد مؤقت جديد): الحساب الحالي مربوط بملفه الأصلي في studentAuth
+        if (!student) {
+          try {
+            const map = await getStudentAuthMap(u.uid);
+            if (map && map.sid && map.disabled !== true) { student = await getStudent(map.sid); studentDocId = map.sid; }
+          } catch (_) {}
+        }
       }
     }
-    const r = roleFromRecords({ uid: u.uid, isBaseAdmin, adminDoc, teacher, student });
+    const r = roleFromRecords({ uid: u.uid, isBaseAdmin, adminDoc, teacher, student, studentId: studentDocId });
     fbRole = r.role;
     if (r.profile) fbProfile = r.profile;
   } catch (e) {
@@ -82,3 +89,7 @@ export function authErrAr(e) {
 }
 
 export function set_fbRole(v) { return (fbRole = v); }
+
+/** رقم ملف الطالب الثابت في Firestore: لطلبة الموبايل بعد تدوير الحساب بيكون مختلف عن uid الحساب الحالي.
+    أي كتابة/قراءة مرتبطة بالطالب (محاولات، تقييمات، مشاهدات...) لازم تستخدمه عشان التاريخ ميفصلش مع التدوير. */
+export function fbStudentId() { return (fbProfile && fbProfile.id) || (fbUser && fbUser.uid) || ""; }

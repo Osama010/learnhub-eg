@@ -2,14 +2,19 @@
    كل شيء بيتحقن من برّه (composition root) عن طريق createUseCases. */
 import { PORTS, assertPort } from "./ports.js";
 import { importErrorReason, isStopError } from "../domain/student-import.js";
+import { aliasToAuthEmail, isPhoneAuthEmail, normalizeEgPhone, phoneToAuthEmail } from "../domain/student.js";
 
 export class DuplicateEmailError extends Error {}
+/** رقم الموبايل مسجل قبل كده (تسجيل ذاتي أو إضافة مدرس) */
+export class DuplicatePhoneError extends Error {}
 /** الإيميل ليه حساب/طلب قبل كده: mine=بالفعل عند نفس المدرس، status=حالة الفهرس */
 export class ExistingStudentError extends Error { constructor(email, info) { super(email); this.mine = !!(info && info.mine); this.status = (info && info.status) || ""; } }
 
 const lower = (e) => String(e || "").toLowerCase();
 
-export function createUseCases({ students, lookups, teachers, joinRequests, auth, admins, subjects, library, settings, baseAdminEmail = "", hashPin }) {
+export function createUseCases({ students, lookups, teachers, joinRequests, auth, admins, subjects, library, settings, baseAdminEmail = "", hashPin, hashPinV2, newSalt, tempPass }) {
+  // مولّد الباسورد المؤقت (6 أرقام عشوائية): بيتحقن من الـ composition root، والافتراضي كافي للاختبارات
+  const genTempPass = tempPass || (() => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)));
   assertPort("StudentRepository", students);
   assertPort("RegistrationIndexRepository", lookups);
   assertPort("TeacherRepository", teachers);
@@ -20,12 +25,19 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
   assertPort("LibraryRepository", library);
   assertPort("SettingsRepository", settings);
 
-  /** بعد ربط حساب الطالب: نمسح الرقم السري من الفهرس العام ونعلّم الحساب مربوط. محاولة غير حرجة: مبترميش. */
-  async function clearLookupPin(email) {
+  /** بعد ربط حساب الطالب: نمسح الرقم السري من الفهرس العام ونعلّم الحساب مربوط في الميتا. محاولة غير حرجة: مبترميش. */
+  async function clearLookupPin(email, newUid) {
     try {
       const em = lower(email);
       const lk = await lookups.get(em);
-      if (lk && lk.pinHash) await lookups.update(em, { pinHash: "", authLinked: true });
+      if (!lk) return;
+      const m = await lookups.getMeta(em).catch(() => null);
+      if (m) {
+        if (lk.pinHash) await lookups.update(em, { pinHash: "" });
+        await lookups.updateMeta(em, { authLinked: true, ...(newUid ? { studentId: newUid } : {}) });
+      } else if (lk.pinHash) {
+        await lookups.update(em, { pinHash: "", authLinked: true }); // فهرس قديم قبل التقسيم
+      }
     } catch (e) { console.warn("تعذر تنضيف فهرس التسجيل بعد الربط", e); }
   }
 
@@ -33,9 +45,11 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
     /** تسجيل طالب جديد: بيرفض الإيميل المكرر، وبيحفظ الرقم السري مهشّر، والطلب بيبدأ pending. */
     async registerStudent({ name, email, grade, phone, parentPhone, pin, teacherIds }) {
       if (await lookups.get(email)) throw new DuplicateEmailError(email);
-      const pinHash = await hashPin(email + ":" + pin);
+      const salt = newSalt();
+      const pinHash = await hashPinV2(pin, salt);
       const id = await students.register({ name, email, grade, phone, parentPhone, pinHash, teacherIds, status: "pending" });
-      await lookups.create(email, { pinHash, saltEmail: email, status: "pending", studentId: id, teacherIds });
+      // الفهرس العام فيه بس اللي محتاجه فحص الـ PIN قبل الدخول؛ studentId/teacherIds في registrationMeta (مش عامة)
+      await lookups.create(email, { pinHash, salt, status: "pending" }, { studentId: id, teacherIds });
       return id;
     },
 
@@ -44,16 +58,82 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
     async addStudentByTeacher({ teacherId, name, email, grade, phone, parentPhone }) {
       const em = lower(email);
       const lk = await lookups.get(em);
-      if (lk) throw new ExistingStudentError(em, { mine: (lk.teacherIds || []).includes(teacherId), status: lk.status });
+      if (lk) {
+        const meta0 = await lookups.getMeta(em).catch(() => null);
+        const tids = (meta0 && meta0.teacherIds) || lk.teacherIds || [];
+        throw new ExistingStudentError(em, { mine: tids.includes(teacherId), status: lk.status });
+      }
       const { uid, emailSent } = await auth.createManagedUser(em);
       const data = { name, email: em, grade, phone: phone || "", parentPhone: parentPhone || "", teacherIds: [teacherId], status: "approved", authLinked: true, addedBy: teacherId };
-      const lookup = { saltEmail: em, status: "approved", studentId: uid, teacherIds: [teacherId], authLinked: true, addedBy: teacherId };
+      const lookup = { status: "approved" };
+      const meta = { studentId: uid, teacherIds: [teacherId], authLinked: true, addedBy: teacherId };
       let lastErr = null;
       for (let i = 0; i < 3; i++) {
-        try { await students.createLinked(uid, data, lookup); lastErr = null; break; } catch (e) { lastErr = e; }
+        try { await students.createLinked(uid, data, lookup, meta); lastErr = null; break; } catch (e) { lastErr = e; }
       }
       if (lastErr) { const e = new Error("الحساب اتعمل في Firebase بس حفظ ملف الطالب فشل: " + (lastErr.message || lastErr)); e.code = "orphan"; e.uid = uid; throw e; }
       return { uid, emailSent };
+    },
+
+    /* ---------- تسجيل الدخول بالموبايل (الطلاب) ---------- */
+
+    /** حلّ خانة الدخول للطالب: لو رقم موبايل بيرجّع إيميل الدخول الصناعي الحالي (بعد التدوير لو فيه)، ولو إيميل بيرجّعه موحّدًا.
+        بيرمي بكود phone-not-registered لو الرقم مش مسجل، أو invalid-login-input لو مش موبايل ولا إيميل. */
+    async resolveStudentLoginEmail(input) {
+      const s = String(input || "").trim();
+      if (s.includes("@")) return lower(s);
+      const phone = normalizeEgPhone(s);
+      if (!phone) { const e = new Error("اكتب رقم موبايل صح (11 رقم يبدأ بـ 01) أو إيميل."); e.code = "invalid-login-input"; throw e; }
+      const idx = await lookups.getPhone(phone);
+      if (!idx) { const e = new Error("الرقم ده مش مسجل عندنا. لو جديد سجّل حسابك، ولو المدرس ضافك اسأله عن الباسورد المؤقت."); e.code = "phone-not-registered"; throw e; }
+      return aliasToAuthEmail(idx.alias);
+    },
+
+    /** تسجيل ذاتي بالموبايل: حساب الـ Auth اتعمل قبلها (uid جاهز والطالب داخل بالفعل)، وبنكتب ملفه pending + فهرس الموبايل في دفعة واحدة.
+        بيرمي DuplicatePhoneError لو الرقم مسجل قبل كده. */
+    async registerStudentPhone({ uid, name, phone, grade, parentPhone, teacherIds }) {
+      if (await lookups.getPhone(phone)) throw new DuplicatePhoneError(phone);
+      await students.registerPhone(uid, { name, email: phoneToAuthEmail(phone), grade, phone, parentPhone, teacherIds, status: "pending", authLinked: true });
+      return uid;
+    },
+
+    /** المدرس بيضيف طالب برقم موبايله: حساب Auth بباسورد مؤقت 6 أرقام (بيشوفه المدرس مرة واحدة) + ملف approved + فهرس الموبايل.
+        الطالب لازم يغيّر الباسورد عند أول دخول (mustChangePassword). بيرمي ExistingStudentError لو الرقم مسجل. */
+    async addStudentByTeacherPhone({ teacherId, name, phone, grade, parentPhone }) {
+      const idx = await lookups.getPhone(phone);
+      if (idx) {
+        const st = idx.sid ? await students.get(idx.sid).catch(() => null) : null;
+        const tids = (st && st.teacherIds) || [];
+        throw new ExistingStudentError(phone, { mine: tids.includes(teacherId), status: (st && st.status) || "" });
+      }
+      const tempPassword = genTempPass();
+      const email = phoneToAuthEmail(phone);
+      const { uid } = await auth.createManagedUserWithPassword(email, tempPassword);
+      const data = { name, email, grade, phone, parentPhone: parentPhone || "", teacherIds: [teacherId], status: "approved", authLinked: true, mustChangePassword: true, addedBy: teacherId };
+      let lastErr = null;
+      for (let i = 0; i < 3; i++) {
+        try { await students.createLinkedPhone(uid, data, phone); lastErr = null; break; } catch (e) { lastErr = e; }
+      }
+      if (lastErr) { const e = new Error("الحساب اتعمل في Firebase بس حفظ ملف الطالب فشل: " + (lastErr.message || lastErr)); e.code = "orphan"; e.uid = uid; throw e; }
+      return { uid, tempPassword };
+    },
+
+    /** باسورد مؤقت جديد لطالب موبايل: حساب Auth جديد بلاحقة تدوير (+1 و+2...)، والحساب القديم بيتقفل فورًا،
+        وملف الطالب وتاريخه ونتايجه مابيتغيروش (الربط بيتحول للحساب الجديد). بيرجّع {uid, tempPassword}. */
+    async resetStudentTempPassword(student) {
+      if (!student || !student.phone || !isPhoneAuthEmail(student.email)) throw new Error("الطالب ده مش مسجل برقم موبايل.");
+      const idx = await lookups.getPhone(student.phone);
+      if (!idx || idx.sid !== student.id) throw new Error("فهرس الموبايل مش مربوط بالطالب ده.");
+      const alias = student.phone + "+" + ((idx.prevUids || []).length + 1);
+      const tempPassword = genTempPass();
+      const { uid } = await auth.createManagedUserWithPassword(aliasToAuthEmail(alias), tempPassword);
+      await students.rotateStudentAuth({ sid: student.id, phone: student.phone, newUid: uid, newAlias: alias, prevUid: idx.uid });
+      return { uid, tempPassword };
+    },
+
+    /** الطالب غيّر باسورده المؤقت: إلغاء علامة التغيير الإجباري من ملفه. */
+    async clearMustChangePassword(studentId) {
+      await students.update(studentId, { mustChangePassword: false });
     },
 
     /** إضافة قايمة طلاب (صفوف جاهزة من prepareImport) واحد ورا التاني بفاصل، مع إيقاف عند حد Firebase.
@@ -69,11 +149,16 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
         else if (shouldStop && shouldStop()) { halted = "اتوقفت قبل ما يوصل له الدور. ارفع الصفوف دي تاني"; res = { ...row, status: "skipped", reason: halted }; }
         else {
           try {
-            const r = await this.addStudentByTeacher({ teacherId, ...row });
-            res = { ...row, status: "created", uid: r.uid, emailSent: r.emailSent, reason: r.emailSent ? "اتضاف واتبعتله إيميل اختيار الباسورد" : "اتضاف بس إيميل الباسورد ماوصلش. دوس إعادة إرسال" };
+            if (!row.phone) {
+              const r = await this.addStudentByTeacher({ teacherId, ...row });
+              res = { ...row, status: "created", uid: r.uid, emailSent: r.emailSent, reason: r.emailSent ? "اتضاف واتبعتله إيميل اختيار الباسورد" : "اتضاف بس إيميل الباسورد ماوصلش. دوس إعادة إرسال" };
+            } else {
+              const r = await this.addStudentByTeacherPhone({ teacherId, ...row });
+              res = { ...row, status: "created", uid: r.uid, tempPassword: r.tempPassword, reason: "اتضاف — الباسورد المؤقت في العمود ده، ابعته للطالب" };
+            }
           } catch (e) {
             if (e instanceof ExistingStudentError) {
-              res = { ...row, status: "existing", reason: e.mine ? (e.status === "pending" ? "طلب تسجيله عندك في الطلبات الجديدة. اقبله من صفحة طلابي" : "موجود بالفعل في طلابك") : "عنده حساب على المنصة مع مدرس تاني. ابعتله لينك دعوتك يضيفك بنفسه" };
+              res = { ...row, status: "existing", reason: e.mine ? (e.status === "pending" ? "طلب تسجيله عندك في الطلبات الجديدة. اقبله من صفحة طلابي" : "موجود بالفعل في طلابك") : "مسجل على المنصة مع مدرس تاني. ابعتله لينك دعوتك يضيفك بنفسه" };
             } else if (e && e.code === "auth/email-already-in-use") {
               res = { ...row, status: "existing", reason: "الإيميل ده مستخدم في حساب تاني على المنصة. لو طالب قديم ابعتله لينك دعوتك" };
             } else {
@@ -89,48 +174,54 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
       return results;
     },
 
-    /** تغيير حالة طالب (قبول/إيقاف/رجوع...) مع فهرس تسجيله لو عنده إيميل. */
+    /** تغيير حالة طالب (قبول/إيقاف/رجوع...) مع فهرس تسجيله لو عنده إيميل حقيقي (طلاب الموبايل مالهمش فهرس إيميل). */
     async changeStudentStatus(student, status) {
-      await students.changeStatus(student.id, student.email ? lower(student.email) : null, status);
+      const em = student.email && !isPhoneAuthEmail(student.email) ? lower(student.email) : null;
+      await students.changeStatus(student.id, em, status);
     },
 
     clearLookupPin,
 
-    /** أول دخول بالرقم السري: نتأكد من الفهرس العام، نعمل حساب Auth بالباسورد، وننقل ملف الطالب لنفس الـ uid. */
+    /** أول دخول بالرقم السري: نتأكد من الفهرس العام والرقم، نعمل حساب Auth بالباسورد، ونبعت لينك التفعيل.
+        ملف الطالب مش بيتكتب هنا: القواعد بتشترط إيميل مفعّل، فالملف بيتنقل تلقائياً عند أول تسجيل دخول بعد التفعيل (relinkStudent).
+        كده حساب الطالب مبيلغيش بيانات المنصة أبداً قبل ما يثبت ملكية الإيميل. */
     async completeFirstLogin(email, pin, newPass) {
       const em = lower(email);
       const l = await lookups.get(em);
       if (!l) throw new Error("الإيميل ده مش مسجل. سجّل حسابك الأول.");
       if (l.status !== "approved") throw new Error(l.status === "rejected" ? "طلبك اترفض، كلّم مدرسك." : "المدرس لسه ما وافق على طلبك.");
-      const hash = await hashPin((l.saltEmail || em) + ":" + pin);
+      const hash = l.salt ? await hashPinV2(pin, l.salt) : await hashPin((l.saltEmail || em) + ":" + pin); // فولباك للفهارس القديمة
       if (hash !== l.pinHash) throw new Error("الرقم السري غلط.");
       const user = await auth.createUser(em, newPass);
-      const d = (await students.get(l.studentId)) || {};
-      await students.replaceProfile(user.uid, {
-        ...d, email: em, status: d.status || "approved", teacherIds: d.teacherIds || [], pinHash: "", authLinked: true,
-        emailVerifyRequired: true, // حساب جديد: لازم يفعّل إيميله قبل أول دخول
-      }, l.studentId && l.studentId !== user.uid ? l.studentId : null);
-      await clearLookupPin(em);
-      // لو الإرسال فشل مش بنوقف إنشاء الحساب — يقدر يطلب لينك تاني من بوابة التفعيل
+      // لو الإرسال فشل مش بنوقف إنشاء الحساب — يقدر يطلب لينك تاني (إعادة الضبط بتفعّل الإيميل برضه)
       try { await user.sendEmailVerification(); } catch (_) {}
       return user;
     },
 
-    /** حالة الرقم السري للمشرف: {doc, hasPin}. بيرمي لو القراءة فشلت. */
+    /** حالة الرقم السري للمشرف: {doc, hasPin}. doc هو مستند adminPins (الجديد) أو مستند admins القديم لو لسه فيه pinHash متنقلش. بيرمي لو القراءة فشلت. */
     async loadAdminPinState(email) {
-      const doc = await admins.get(lower(email));
+      const em = lower(email);
+      const pinDoc = await admins.getPin(em);
+      if (pinDoc) return { doc: pinDoc, hasPin: true };
+      const doc = await admins.get(em);
       return { doc, hasPin: !!(doc && doc.pinHash) };
     },
 
-    /** هل الرقم السري المكتوب مطابق لرقم المشرف؟ */
-    async verifyAdminPin(email, doc, pin) { return (await hashPin(lower(email) + ":" + pin)) === doc.pinHash; },
+    /** هل الرقم السري المكتوب مطابق لرقم المشرف؟ v2 (ملح + لفات) أو الهاش القديم كفولباك أثناء الترحيل. */
+    async verifyAdminPin(email, doc, pin) {
+      if (!doc || !doc.pinHash) return false;
+      if (doc.salt) return (await hashPinV2(pin, doc.salt)) === doc.pinHash;
+      return (await hashPin(lower(email) + ":" + pin)) === doc.pinHash; // legacy: بيترحّل لـ v2 بعد أول فتح ناجح
+    },
 
-    /** حفظ أول رقم سري للمشرف (بيعدّل مستنده لو موجود، أو بينشئه). */
-    async setAdminPin(email, doc, pin) {
+    /** حفظ رقم سري جديد للمشرف (v2 دايماً). profileExists=false يعني لسه مفيش مستند admins فيتعمل الأول. */
+    async setAdminPin(email, profileExists, pin) {
       const em = lower(email);
-      const pinHash = await hashPin(em + ":" + pin);
-      if (doc) await admins.setPinHash(em, pinHash);
-      else await admins.create(em, { email: em, name: em === baseAdminEmail ? "الأدمن الأساسي" : "مشرف", pinHash, addedBy: "النظام" });
+      const salt = newSalt();
+      const pinHash = await hashPinV2(pin, salt);
+      if (!profileExists) await admins.create(em, { email: em, name: em === baseAdminEmail ? "الأدمن الأساسي" : "مشرف", addedBy: "النظام" });
+      await admins.setPin(em, salt, pinHash);
+      try { await admins.clearLegacyPin(em); } catch (_) {}
     },
 
     // ---- إدارة المنصة (أدمن): المواد، المكتبة، الإعدادات، المشرفين
@@ -146,8 +237,17 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
     saveSettingsSection: (name, data) => settings.saveSection(name, data),
     addAdmin: (email, name, addedBy) => admins.add(lower(email), name, addedBy),
     removeAdmin: (email) => admins.remove(lower(email)),
-    /** تغيير الرقم السري لمشرف موجود. */
-    async changeAdminPin(email, pin) { const em = lower(email); await admins.setPinHash(em, await hashPin(em + ":" + pin)); },
+    /** حفظ مشرف جديد بمستواه وصلاحياته (مستند كامل من غير الرقم السري). */
+    createAdmin: (email, doc) => admins.create(lower(email), doc),
+    /** تعديل بيانات مشرف موجود (مستوى/صلاحيات/اسم/إيقاف). */
+    updateAdmin: (email, patch) => admins.update(lower(email), patch),
+    /** تغيير الرقم السري لمشرف موجود (v2 + مسح أي هاش قديم). */
+    async changeAdminPin(email, pin) {
+      const em = lower(email);
+      const salt = newSalt();
+      await admins.setPin(em, salt, await hashPinV2(pin, salt));
+      try { await admins.clearLegacyPin(em); } catch (_) {}
+    },
 
     /** تعديل بيانات طالب من الأدمن. لو الحساب مش مربوط واتغير الإيميل بينتقل فهرس التسجيل للإيميل الجديد. */
     async editStudent(id, current, { name, grade, phone, parentPhone, email }, linked) {
@@ -178,17 +278,21 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
         if (!em || !user || !user.uid) return fail("R0");
         const l = await lookups.get(em);
         if (!l) return fail("R1");
-        if (l.status !== "approved" || !l.studentId || l.studentId === user.uid) return fail("R2");
+        // الميتا (studentId/teacherIds) في registrationMeta؛ فولباك للحقول القديمة جوه الفهرس قبل التقسيم
+        const m = (await lookups.getMeta(em).catch(() => null)) || {};
+        const studentId = m.studentId || l.studentId;
+        const lTids = m.teacherIds || l.teacherIds || [];
+        if (l.status !== "approved" || !studentId || studentId === user.uid) return fail("R2");
         let d;
-        try { d = await students.get(l.studentId); } catch (_) { return fail("R3"); }
+        try { d = await students.get(studentId); } catch (_) { return fail("R3"); }
         if (!d) return fail("R3");
         if (lower(d.email) !== em) return fail("R4");
         // القواعد بتشترط إن المدرسين في المستند الجديد يطابقوا الفهرس بالظبط
         const dT = (d.teacherIds || []).slice().sort().join("\u0001");
-        const lT = (l.teacherIds || []).slice().sort().join("\u0001");
+        const lT = lTids.slice().sort().join("\u0001");
         if (dT !== lT) return fail("R6");
-        await students.replaceProfile(user.uid, { ...d, email: em, status: "approved", teacherIds: d.teacherIds || [], pinHash: "", authLinked: true }, l.studentId);
-        await clearLookupPin(em);
+        await students.replaceProfile(user.uid, { ...d, email: em, status: "approved", teacherIds: d.teacherIds || [], pinHash: "", authLinked: true }, studentId);
+        await clearLookupPin(em, user.uid);
         return { ok: true };
       } catch (e) { return { ok: false, stage: "R5", code: (e && e.code) || "" }; }
     },
@@ -209,12 +313,12 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
       }
     },
 
-    /** حذف طالب نهائيًا مع كل بياناته. */
+    /** حذف طالب نهائيًا مع كل بياناته. طالب الموبايل: بيتشال معاه phoneIndex وروابط studentAuth. */
     async deleteStudentEverywhere(student) {
       const id = student.id || student;
-      const email = lower(student.email);
       const counts = await students.removeResultsOf(id);
-      await students.removeWithIndex(id, email || null);
+      if (isPhoneAuthEmail(student.email) && student.phone) await students.removePhoneEverywhere(id, student.phone);
+      else await students.removeWithIndex(id, lower(student.email) || null);
       return counts;
     },
 

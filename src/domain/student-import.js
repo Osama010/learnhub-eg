@@ -3,7 +3,7 @@
 import { GRADES, normalizeEgPhone } from "./student.js";
 
 export const MAX_IMPORT_ROWS = 100;
-export const TEMPLATE_HEADERS = ["الاسم", "الإيميل", "الصف", "رقم الطالب", "رقم ولي الأمر"];
+export const TEMPLATE_HEADERS = ["الاسم", "رقم الطالب", "الصف", "رقم ولي الأمر", "الإيميل (اختياري)"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** توحيد نص عربي/إنجليزي للمقارنة: حروف صغيرة، من غير تشكيل ولا مسافات ولا علامات، وأ/إ/آ=ا وى=ي وة=ه. */
@@ -44,13 +44,13 @@ export function parseCsv(text) {
 
 /** نص قالب CSV (بـ BOM عشان إكسل يقرا العربي صح). الصف التاني مثال بيتجاهله الاستيراد. */
 export function templateCsv() {
-  const ex = ["(مثال) أحمد محمد علي", "ahmed@example.com", "الصف الأول الثانوي", "01012345678", "01098765432"];
+  const ex = ["(مثال) أحمد محمد علي", "01012345678", "الصف الأول الثانوي", "01098765432", ""];
   return "\uFEFF" + [TEMPLATE_HEADERS, ex].map((r) => r.map((c) => '"' + c.replace(/"/g, '""') + '"').join(",")).join("\r\n") + "\r\n";
 }
 
 const ALIASES = {
   name: ["الاسم", "اسم", "اسمالطالب", "اسمالطالبه", "name", "studentname", "student", "fullname"],
-  email: ["الايميل", "ايميل", "الايميلالالكتروني", "البريد", "البريدالالكتروني", "بريد", "email", "e-mail", "mail", "emailaddress"],
+  email: ["الايميل", "ايميل", "الايميلاختياري", "ايميلاختياري", "الايميلالالكتروني", "البريد", "البريدالالكتروني", "بريد", "email", "e-mail", "mail", "emailaddress"],
   grade: ["الصف", "الصفالدراسي", "السنه", "السنهالدراسيه", "الفرقه", "grade", "class", "year", "level"],
   phone: ["رقمالطالب", "موبايلالطالب", "هاتفالطالب", "تليفونالطالب", "الموبايل", "موبايل", "الهاتف", "تليفون", "الرقم", "phone", "mobile", "studentphone", "studentmobile"],
   parentPhone: ["رقمولياالامر", "رقمولياامر", "رقمولياالامر", "موبايلولياالامر", "موبايلوليامر", "ولياالامر", "وليامر", "تليفونولياالامر", "رقمالاب", "parentphone", "parentmobile", "parent", "guardian", "guardianphone"],
@@ -63,12 +63,13 @@ const ALIAS_SET = Object.fromEntries(Object.entries(ALIASES).map(([k, v]) => [k,
 export function detectColumns(firstRow) {
   const cells = (firstRow || []).map((c) => String(c == null ? "" : c));
   if (cells.some((c) => EMAIL_RE.test(c.trim()))) return { hasHeader: false, map: { name: 0, email: 1, grade: 2, phone: 3, parentPhone: 4 } };
+  if (cells.length >= 2 && normalizeEgPhone(westDigits(cells[1])) && !cells.some((c) => ALIAS_SET.name.has(normKey(c)))) return { hasHeader: false, map: { name: 0, phone: 1, grade: 2, parentPhone: 3, email: 4 } };
   const map = {};
   cells.forEach((c, i) => {
     const k = normKey(c);
     for (const f of ["email", "parentPhone", "phone", "grade", "name"]) if (map[f] === undefined && ALIAS_SET[f].has(k)) { map[f] = i; break; }
   });
-  if (map.email === undefined) return { hasHeader: true, map, error: "مش لاقي عمود الإيميل في الملف. استخدم النموذج المرفق." };
+  if (map.email === undefined && map.phone === undefined) return { hasHeader: true, map, error: "مش لاقي عمود رقم الطالب في الملف. استخدم النموذج المرفق." };
   if (map.name === undefined) return { hasHeader: true, map, error: "مش لاقي عمود الاسم في الملف. استخدم النموذج المرفق." };
   return { hasHeader: true, map };
 }
@@ -127,20 +128,24 @@ export function prepareImport(table, opts = {}) {
     if (!name) return fail("مفيش اسم");
     if (name.length < 3) return fail("الاسم قصير جدًا");
     if (name.length > 80) return fail("الاسم طويل جدًا (أكتر من 80 حرف)");
-    if (!email) return fail("مفيش إيميل");
-    if (!EMAIL_RE.test(email) || email.length > 120) return fail("الإيميل شكله غلط (" + email + ")");
+    const ph = get("phone"), pp = get("parentPhone");
+    const phone = ph ? normalizeEgPhone(westDigits(ph)) : "";
+    const parentPhone = pp ? normalizeEgPhone(westDigits(pp)) : "";
+    // الطالب الجديد بيدخل برقم موبايله (باسورد مؤقت). الإيميل لسه مقبول لو مفيش رقم (المسار القديم).
+    if (ph && !phone) return fail("رقم الطالب مش مصري صح (11 رقم يبدأ بـ 01)");
+    if (!phone && !email) return fail("مفيش رقم موبايل للطالب");
+    if (email && (!EMAIL_RE.test(email) || email.length > 120)) return fail("الإيميل شكله غلط (" + email + ")");
     let grade = rawGrade ? matchGrade(rawGrade) : (defaultGrade || "");
     if (!rawGrade && !grade) return fail("مفيش صف (اكتبه في الملف أو اختار صف افتراضي فوق)");
     if (!grade) return fail("الصف مش معروف (\"" + rawGrade + "\"). اكتبه زي: الصف الأول الثانوي");
     if (!gradeAllowed(grade, allowedGrades)) return fail("الصف ده (" + grade + ") مش من صفوفك");
-    const ph = get("phone"), pp = get("parentPhone");
-    const phone = ph ? normalizeEgPhone(westDigits(ph)) : "";
-    const parentPhone = pp ? normalizeEgPhone(westDigits(pp)) : "";
     if (ph && !phone) return fail("رقم الطالب مش مصري صح (11 رقم يبدأ بـ 01)");
     if (pp && !parentPhone) return fail("رقم ولي الأمر مش مصري صح (11 رقم يبدأ بـ 01)");
     if (phone && parentPhone && phone === parentPhone) return fail("رقم ولي الأمر نفس رقم الطالب");
-    if (seen.has(email)) return fail("الإيميل مكرر في الملف (السطر " + seen.get(email) + ")");
-    seen.set(email, line);
+    if (phone && seen.has("p" + phone)) return fail("الرقم مكرر في الملف (السطر " + seen.get("p" + phone) + ")");
+    if (email && seen.has("e" + email)) return fail("الإيميل مكرر في الملف (السطر " + seen.get("e" + email) + ")");
+    if (phone) seen.set("p" + phone, line);
+    if (email) seen.set("e" + email, line);
     Object.assign(row, { grade, phone: phone || "", parentPhone: parentPhone || "" });
     rows.push(row);
   });
@@ -150,7 +155,7 @@ export function prepareImport(table, opts = {}) {
 
 /** صف واحد من فورم الإضافة اليدوية: نفس قواعد الملف. بيرجّع {error} أو {values}. */
 export function presentSingleStudent(raw, opts = {}) {
-  const r = prepareImport([TEMPLATE_HEADERS, [raw.name, raw.email, raw.grade, raw.phone, raw.parentPhone]], { ...opts, defaultGrade: "" });
+  const r = prepareImport([TEMPLATE_HEADERS, [raw.name, raw.phone, raw.grade, raw.parentPhone, raw.email]], { ...opts, defaultGrade: "" });
   if (!r.rows.length) return { error: "اكتب بيانات الطالب." };
   const row = r.rows[0];
   if (row.error) return { error: row.error };
@@ -179,6 +184,6 @@ export function isStopError(e) {
 /** ملف CSV بالصفوف اللي فشلت/اتخطت (بسببها) عشان المدرس يصلحها ويرفعها تاني. */
 export function failedRowsCsv(results) {
   const head = [...TEMPLATE_HEADERS, "السبب"];
-  const lines = results.filter((r) => r.status !== "created").map((r) => [r.name, r.email, r.grade, r.phone, r.parentPhone, r.reason || ""]);
+  const lines = results.filter((r) => r.status !== "created").map((r) => [r.name, r.phone, r.grade, r.parentPhone, r.email, r.reason || ""]);
   return "\uFEFF" + [head, ...lines].map((r) => r.map((c) => '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"').join(",")).join("\r\n") + "\r\n";
 }

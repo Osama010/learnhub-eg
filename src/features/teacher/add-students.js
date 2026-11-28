@@ -8,6 +8,7 @@ import { bindTeacherTabs, teacherTabs } from "./dashboard.js";
 import { GRADES, gradesOfStage } from "../../domain/student.js";
 import { MAX_IMPORT_ROWS, failedRowsCsv, parseCsv, prepareImport, presentSingleStudent, templateCsv } from "../../domain/student-import.js";
 import { useCases } from "../../main/compose.js";
+import { showTempPasswordDialog } from "./temp-password.js";
 
 /* ---------- المدرس بيضيف طلاب: واحد واحد أو من ملف CSV/Excel ---------- */
 let running = false;
@@ -54,6 +55,7 @@ function showResults(rows) {
   const dl = document.getElementById("as-dlfail");
   if (dl) dl.onclick = () => download("students-not-added.csv", failedRowsCsv(rows));
   box.querySelectorAll("[data-as-resend]").forEach((b) => b.onclick = () => resend(+b.dataset.asResend, b));
+  box.querySelectorAll("[data-as-temp]").forEach((b) => b.onclick = () => { const r = lastResults[+b.dataset.asTemp]; if (r) showTempPasswordDialog({ name: r.name, phone: r.phone, temp: r.tempPassword }); });
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -79,9 +81,10 @@ async function addOne(allowed) {
   try {
     const [res] = await useCases.importStudents(fbUser.uid, [pres.values], {});
     if (res.status === "created") {
-      say(res.reason + " ✅", res.emailSent);
-      ["as-name", "as-email", "as-phone", "as-parent"].forEach((id) => { document.getElementById(id).value = ""; });
+      say(res.reason + " ✅", true);
+      ["as-name", "as-email", "as-phone", "as-parent"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
       lastResults = [res]; showResults(lastResults);
+      if (res.tempPassword) showTempPasswordDialog({ name: res.name, phone: res.phone, temp: res.tempPassword });
     } else say((res.status === "existing" ? "⚠ " : "") + res.reason);
   } catch (e) { say("حصلت مشكلة: " + (e.message || e)); }
   running = false; btn.disabled = false;

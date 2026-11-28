@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { esc } from "../../core/utils.js";
 import { parentLink, parentSnapshot, parentText, newParentCode } from "../../domain/parent.js";
 import { sLessonOpen } from "../../domain/reporting.js";
@@ -18,14 +18,14 @@ export function snapshotNow() {
   const d = studentData, lessons = (d.lessons || []).filter((l) => sVisible(l) && sLessonOpen(l));
   const weak = weakAreas({ attempts: d.attempts, quizzes: (d.quizzes || []).filter(sVisible), exams: (d.exams || []).filter(sVisible), lessons });
   const ws = sWatchedSet();
-  return parentSnapshot({ uid: fbUser.uid, profile: fbProfile, watched: lessons.filter((l) => ws.has(l.id)).length, lessons: lessons.length, attempts: d.attempts, quizzes: d.quizzes, weak, streak: streakInfo(fbProfile && fbProfile.activityDays, Date.now()), now: Date.now() });
+  return parentSnapshot({ uid: fbStudentId(), profile: fbProfile, watched: lessons.filter((l) => ws.has(l.id)).length, lessons: lessons.length, attempts: d.attempts, quizzes: d.quizzes, weak, streak: streakInfo(fbProfile && fbProfile.activityDays, Date.now()), now: Date.now() });
 }
 async function sync(code) {
   try {
-    const snap = snapshotNow(), sig = JSON.stringify({ ...snap, updatedAt: 0 }), last = JSON.parse(lsGet("t4kParentSync_" + fbUser.uid) || "{}");
+    const snap = snapshotNow(), sig = JSON.stringify({ ...snap, updatedAt: 0 }), last = JSON.parse(lsGet("t4kParentSync_" + fbStudentId()) || "{}");
     if (last.sig === sig && Date.now() - last.at < 6 * 3600000) return;
     await saveParentView(code, snap);
-    lsSet("t4kParentSync_" + fbUser.uid, JSON.stringify({ sig, at: Date.now() }));
+    lsSet("t4kParentSync_" + fbStudentId(), JSON.stringify({ sig, at: Date.now() }));
   } catch (_) {}
 }
 export function cardHtml(code) {
@@ -49,7 +49,7 @@ export async function mountParentCard(anchor) {
       if (mk) mk.onclick = async () => {
         mk.disabled = true;
         try {
-          const old = await findParentViewOf(fbUser.uid); // لو اتعمل من جهاز تاني نستخدم نفس اللينك
+          const old = await findParentViewOf(fbStudentId()); // لو اتعمل من جهاز تاني نستخدم نفس اللينك
           code = old ? old.id : newParentCode();
           await saveParentView(code, snapshotNow()); usSet("parentCode", code); draw();
         } catch (e) { mk.disabled = false; msg("معرفتش أعمل اللينك. جرّب تاني."); }

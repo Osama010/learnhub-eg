@@ -16,9 +16,9 @@
           <td class="ltr">${fmtTs(l.at)}</td><td>${esc(l.action || "—")}</td><td>${esc(l.targetName || "—")}</td><td>${esc(l.details || "—")}</td><td>${esc(l.by || "—")}</td>
         </tr>`).join("")}</tbody></table></div>` : `<p class="muted center">مفيش حركات بالفلاتر دي لسه.</p>`}
     </div>
-<!-- @@ admin.adminStats | STAGES,activeBroadcastText,adminCache,approved,esc,gradesOfStage,pending,stageOfGrade,statusChip,students,subChip,subFmtDate,subInfo,teacherStagesText,teachers,termCurrent,termName,tsToDate -->
+<!-- @@ admin.adminStats | STAGES,canAnnounce,isOwner,activeBroadcastText,adminCache,approved,esc,gradesOfStage,pending,stageOfGrade,statusChip,students,subChip,subFmtDate,subInfo,teacherStagesText,teachers,termCurrent,termName,tsToDate -->
 
-    <div class="card u-bord4pxsolidvarprimary">
+    ${isOwner ? `<div class="card u-bord4pxsolidvarprimary">
       <div class="btnrow u-justspacebetween-flexwrap">
         <b class="u-fs16px">🗓️ الترم الحالي</b>
         <span class="chip green">${termName(termCurrent())} نشط</span>
@@ -30,14 +30,14 @@
         <button type="button" class="btn small" id="term-save">حفظ الترم الحالي</button>
       </div>
       <p class="msg" id="term-msg"></p>
-    </div>
+    </div>` : ""}
     <div class="statcards">
       <div class="statcard"><div class="num">${teachers.length}</div><div class="lbl">مدرس</div></div>
       <div class="statcard"><div class="num">${students.length}</div><div class="lbl">طالب</div></div>
       <div class="statcard"><div class="num">${approved}</div><div class="lbl">طالب مقبول</div></div>
       <div class="statcard"><div class="num">${pending}</div><div class="lbl">طلب تحت المراجعة</div></div>
     </div>
-    ${(() => {
+    ${!isOwner ? "" : (() => {
       // كارت اشتراكات المدرسين: عدادات + اللي قرب يخلص أو خلّص مع زرار تجديد سريع
       const subs = teachers.map((t) => ({ t, si: subInfo(t) }));
       const active = subs.filter((x) => x.si.status === "active" || x.si.status === "expiring").length;
@@ -66,7 +66,7 @@
       </table>` : `<p class="muted" style="margin:4px 2px 0;">مفيش اشتراكات قربت تخلص أو خلصت. عدّل اشتراك أي مدرس من تاب "المدرسين".</p>`}
     </div>`;
     })()}
-    ${(() => {
+    ${!canAnnounce ? "" : (() => {
       // كارت الإعلان العام: نص واحد بيوصل للكل أو لفئة معينة لمدة محددة
       const bc = adminCache.broadcast;
       const bcTxt = activeBroadcastText(bc, "admin");

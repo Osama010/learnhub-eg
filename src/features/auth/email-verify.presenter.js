@@ -1,5 +1,9 @@
 /* تأكيد الإيميل: مين محتاج يفعّل، وكام ثانية فاضلة على إعادة الإرسال. */
 export function verifyRequired({ user, role, profile }) {
-  return !!(user && (role === "student" || role === "teacher") && profile && profile.emailVerifyRequired && !user.emailVerified);
+  if (!user || user.emailVerified) return false;
+  // طالب من غير إيميل مفعّل يقف هنا دايماً (القواعد أصلاً بتمنع وصوله) — البوابة بتديه زرار إعادة الإرسال.
+  // المدرسين زي ما هما: الجدد بس (علامة emailVerifyRequired) عشان الحسابات القديمة متتأثرش.
+  if (role === "student") return true;
+  return !!(role === "teacher" && profile && profile.emailVerifyRequired);
 }
 export function cooldownSecondsLeft(untilMs, nowMs) { return Math.max(0, Math.ceil((untilMs - nowMs) / 1000)); }

@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
@@ -35,6 +35,6 @@ export async function renderStudentLesson(id) {
   document.querySelectorAll("[data-star]").forEach((b) => b.onclick = () => sRate(id, Number(b.dataset.star)));
   mountLessonMedia(app, l, { student: true });
   // الأسئلة بتتحمّل لما الطالب يحتاجها بس (كود خفيف + قراءة واحدة عند الضغط)
-  import("./comments.js").then((m) => m.mountLessonComments(document.querySelector("[data-star]") && document.querySelector("[data-star]").closest(".card"), l, fbUser.uid, fbProfile)).catch(() => {});
+  import("./comments.js").then((m) => m.mountLessonComments(document.querySelector("[data-star]") && document.querySelector("[data-star]").closest(".card"), l, fbStudentId(), fbProfile)).catch(() => {});
   window.scrollTo(0, 0);
 }

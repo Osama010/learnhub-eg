@@ -33,7 +33,7 @@ const root = path.resolve(__dirname, "..");
   const byLine = (l) => r1.rows.find((r) => r.line === l);
   ok(!byLine(2).error && byLine(2).email === "ahmed@x.com" && byLine(2).grade === G && byLine(2).phone === "01012345678" && byLine(2).parentPhone === "01098765432", "صف سليم بيتنضف (إيميل lowercase، صف، أرقام)");
   ok(!byLine(3).error && byLine(3).grade === G, "صف بكتابة عربية حرة للصف");
-  ok(/مفيش اسم/.test(byLine(4).error) && /شكله غلط/.test(byLine(5).error) && /مش معروف/.test(byLine(6).error) && /مفيش إيميل/.test(byLine(7).error) && /رقم الطالب/.test(byLine(8).error) && /نفس رقم/.test(byLine(9).error) && /مكرر/.test(byLine(10).error), "كل سبب خطأ بيظهر برسالته");
+  ok(/مفيش اسم/.test(byLine(4).error) && /شكله غلط/.test(byLine(5).error) && /مش معروف/.test(byLine(6).error) && /مفيش رقم موبايل/.test(byLine(7).error) && /رقم الطالب/.test(byLine(8).error) && /نفس رقم/.test(byLine(9).error) && /مكرر/.test(byLine(10).error), "كل سبب خطأ بيظهر برسالته");
   ok(r1.validCount === 3 && r1.badCount === 7 && !r1.tooMany, "العدّاد: " + r1.validCount + "/" + r1.badCount);
   const r2 = D.prepareImport(D.parseCsv(head + "بسمة,basma@x.com,الصف الثالث الإعدادي,,"), { allowedGrades: [G] });
   ok(/مش من صفوفك/.test(r2.rows[0].error), "صف خارج صفوف المدرس");
@@ -41,9 +41,23 @@ const root = path.resolve(__dirname, "..");
   ok(!r3.error && !r3.rows[0].error && r3.rows[0].grade === G, "ملف من غير عمود الصف + صف افتراضي، وعناوين إنجليزي");
   const r4 = D.prepareImport(D.parseCsv("name,email\nZed Ali,z@x.com"));
   ok(/مفيش صف/.test(r4.rows[0].error), "من غير صف ولا افتراضي = مشكلة");
-  ok(/عمود الإيميل/.test(D.prepareImport(D.parseCsv("a,b\n1,2")).error) && /فاضي/.test(D.prepareImport([]).error), "ملف من غير عمود إيميل/فاضي");
+  ok(/عمود رقم الطالب/.test(D.prepareImport(D.parseCsv("a,b\n1,2")).error) && /فاضي/.test(D.prepareImport([]).error), "ملف من غير عمود إيميل/فاضي");
   const noHead = D.prepareImport(D.parseCsv("سامي حسن,sami@x.com," + G + ",,"));
   ok(!noHead.error && noHead.rows.length === 1 && noHead.rows[0].line === 1, "ملف من غير صف عناوين (الإيميل في الصف الأول)");
+  // ---- مسار الموبايل (الجديد): رقم بدل إيميل
+  const ph = D.prepareImport(D.parseCsv(D.TEMPLATE_HEADERS.join(",") + "\n" + [
+    "منى سعيد,01011112222," + G + ",01033334444,",
+    "رنا علي,+201011113333,أولى ثانوي,,",
+    "كريم محمد,01011112222," + G + ",,",
+    "هبة حسن,0101," + G + ",,",
+    "علاء,01022223333," + G + ",01022223333,",
+  ].join("\n")));
+  const pl = (l) => ph.rows.find((r) => r.line === l);
+  ok(!pl(2).error && pl(2).phone === "01011112222" && pl(2).email === "" && !pl(3).error && pl(3).phone === "01011113333", "ملف بأرقام بس: الصف سليم من غير إيميل");
+  ok(/مكرر/.test(pl(4).error) && /رقم الطالب/.test(pl(5).error) && /نفس رقم/.test(pl(6).error), "تكرار الرقم + رقم غلط + ولي الأمر نفس الرقم");
+  const psp = D.presentSingleStudent({ name: "ليلى حسن", email: "", grade: G, phone: "01011112222", parentPhone: "" });
+  ok(psp.values && psp.values.phone === "01011112222" && psp.values.email === "", "فورم واحد بالموبايل من غير إيميل");
+  ok(D.presentSingleStudent({ name: "ليلى حسن", email: "", grade: G, phone: "" }).error, "فورم واحد: لازم رقم أو إيميل");
   const many = D.prepareImport(D.parseCsv(head + Array.from({ length: 101 }, (_, i) => "طالب رقم " + i + ",s" + i + "@x.com," + G + ",,").join("\n")));
   ok(many.tooMany && many.validCount === 101, "أكتر من الحد المسموح");
   const ps = D.presentSingleStudent({ name: "  ليلى  حسن ", email: "L@X.com", grade: G, phone: "", parentPhone: "" });
@@ -62,7 +76,7 @@ const root = path.resolve(__dirname, "..");
   let bad = false; try { await readXlsxRows(new Uint8Array([1, 2, 3, 4])); } catch (e) { bad = /Excel/.test(e.message); } ok(bad, "xlsx: ملف مش سليم");
 
   // ---- use cases
-  const mk = () => { const { repos, db, log } = memoryRepositories(); return { uc: createUseCases({ ...repos, hashPin: async (t) => "h:" + t }), db, log }; };
+  const mk = () => { const { repos, db, log } = memoryRepositories(); return { uc: createUseCases({ ...repos, hashPin: async (t) => "h:" + t, hashPinV2: async (pin, salt) => "h2:" + salt + ":" + pin, newSalt: () => "s" }), db, log }; };
   const rows = (arr) => arr.map((e, i) => ({ line: i + 2, name: "طالب " + e, email: e + "@x.com", grade: G, phone: "", parentPhone: "" }));
   const noSleep = { sleep: async () => {}, gapMs: 0 };
   {
@@ -70,7 +84,7 @@ const root = path.resolve(__dirname, "..");
     const res = await uc.importStudents("tA", rows(["a", "b", "c"]), noSleep);
     ok(res.every((r) => r.status === "created") && db.students.size === 3, "استيراد 3 طلاب");
     const s = db.students.get("auth-a@x.com");
-    ok(s.teacherIds.join() === "tA" && s.status === "approved" && s.addedBy === "tA" && s.authLinked === true && !s.pinHash && db.lookups.get("a@x.com").studentId === "auth-a@x.com" && db.lookups.get("a@x.com").status === "approved", "ملف الطالب والفهرس مربوطين بالمدرس");
+    ok(s.teacherIds.join() === "tA" && s.status === "approved" && s.addedBy === "tA" && s.authLinked === true && !s.pinHash && db.meta.get("a@x.com").studentId === "auth-a@x.com" && db.meta.get("a@x.com").teacherIds.join() === "tA" && db.lookups.get("a@x.com").status === "approved" && !db.lookups.get("a@x.com").studentId, "ملف الطالب والفهرس مربوطين بالمدرس");
     const allowed = ["name", "email", "grade", "phone", "parentPhone", "teacherIds", "status", "authLinked", "addedBy", "createdAt"];
     ok(Object.keys(s).every((k) => allowed.includes(k)) && ["name", "email", "grade", "teacherIds", "status", "authLinked", "addedBy"].every((k) => k in s), "مفاتيح ملف الطالب مطابقة لقاعدة Firestore (createdAt بيضيفه طبقة Firebase، متغطى في check-infra)");
     const lkAllowed = (rules0.match(/match \/registrationLookup[\s\S]*?hasOnly\(\[([^\]]*)\]/) || [])[1] || "";
@@ -128,6 +142,7 @@ const root = path.resolve(__dirname, "..");
   const stuCreate = rules.split("match /students/")[1].split("allow create:")[1].split(";")[0];
   ok(/teacherAddsStudent\(\)/.test(stuCreate) && !/isTeacher\(\)/.test(stuCreate), "إنشاء الطلاب: الشرط الضيق بدل isTeacher() المفتوح");
   const lkCreate = rules.split("match /registrationLookup/")[1].split("allow create:")[1].split(";")[0];
-  ok(/hasOnly|keys\(\)/.test(rules.split("match /registrationLookup/")[1]) && /addedBy == request\.auth\.uid/.test(lkCreate.replace(/\s+/g, " ")) && !/isTeacher\(\)\s*\|\|/.test(lkCreate), "فهرس التسجيل: المدرس مقيّد (مفاتيح + addedBy + approved)");
+  const mtCreate = rules.split("match /registrationMeta/")[1].split("allow create:")[1].split(";")[0];
+  ok(/hasOnly|keys\(\)/.test(rules.split("match /registrationLookup/")[1]) && /hasOnly\(\["status"\]\)/.test(lkCreate.replace(/\s+/g, " ")) && /addedBy == request\.auth\.uid/.test(mtCreate.replace(/\s+/g, " ")) && !/isTeacher\(\)\s*\|\|/.test(lkCreate), "فهرس التسجيل: المدرس مقيّد (status فقط + ميتا بـ addedBy)");
   console.log("student-import: all pass (" + n + ")");
 })().catch((e) => { console.log("student-import FAIL:", e && e.stack || e); process.exit(1); });

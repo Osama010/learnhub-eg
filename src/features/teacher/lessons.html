@@ -78,7 +78,7 @@
       </label>
       <input type="text" class="inp" placeholder="نص السؤال" data-${p}qt="${i}" value="${esc(q.q)}">
       <div class="btnrow u-aligcenter-mt8px">
-        ${q.img ? `<img src="${q.img}" alt="صورة السؤال" style="max-width:110px; max-height:80px; border-radius:10px; border:1px solid var(--line);">` : ""}
+        ${q.img ? `<img src="${esc(q.img)}" alt="صورة السؤال" style="max-width:110px; max-height:80px; border-radius:10px; border:1px solid var(--line);">` : ""}
         <button type="button" class="btn sm ghost" data-${p}qimg="${i}">🖼️ ${q.img ? "تغيير الصورة" : "إضافة صورة للسؤال"}</button>
         ${q.img ? `<button type="button" class="btn sm red" data-${p}qimgd="${i}">حذف الصورة</button>` : ""}
         <input type="file" accept="image/*" style="display:none;" data-${p}qimgf="${i}">

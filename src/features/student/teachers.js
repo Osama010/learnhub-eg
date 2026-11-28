@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
@@ -8,10 +8,12 @@ import { sAvatarHtml } from "./profile.js";
 import { bindStudentTabs, studentData, studentLoadAll, studentTabs } from "./shell.js";
 import { bailIfSignedOut } from "../../shared/toast.js";
 import { listActiveTeachersPublic } from "../../main/data.js";
-import { listRequestsOfStudent, createTeacherRequest, deleteTeacherRequest } from "../../main/data.js";
+import { listRequestsOfStudent, createTeacherRequest, deleteTeacherRequest, getGradeRequest, saveGradeRequest, deleteGradeRequest } from "../../main/data.js";
+import { openConfirmOverlay } from "../../shared/terms.js";
 import { updateStudent } from "../../main/data.js";
 import { changeMyPassword } from "../../main/data.js";
-import { stageOfGrade } from "../../domain/student.js";
+import { GRADES, stageOfGrade } from "../../domain/student.js";
+import { buildGradeRequestDoc, validateGradeRequestChoice } from "../../domain/grade-requests.js";
 import { serverNow, removeField } from "../../main/data.js";
 import { newTeacherRequest, profileStats, teachersCardModel } from "./teachers.presenter.js";
 
@@ -23,7 +25,7 @@ async function studentLoadTeacherReqs() {
     pubs = snap;
   } catch (_) {}
   try {
-    const rs = await listRequestsOfStudent(fbUser.uid);
+    const rs = await listRequestsOfStudent(fbStudentId());
     reqs = rs;
   } catch (_) {}
   return { pubs, reqs };
@@ -50,7 +52,7 @@ function bindStudentTeachers() {
     const tid = b.dataset.treq;
     b.disabled = true;
     try {
-      await createTeacherRequest(fbUser.uid, tid, newTeacherRequest({ studentId: fbUser.uid, teacherId: tid, name: fbProfile && fbProfile.name, grade: fbProfile && fbProfile.grade, email: fbUser.email, now: serverNow() }));
+      await createTeacherRequest(fbStudentId(), tid, newTeacherRequest({ studentId: fbStudentId(), teacherId: tid, name: fbProfile && fbProfile.name, grade: fbProfile && fbProfile.grade, email: fbUser.email, now: serverNow() }));
       renderStudentProfile();
     } catch (e) { b.disabled = false; say("مشكلة في إرسال الطلب: " + (e.message || e)); }
   });
@@ -68,13 +70,41 @@ export async function renderStudentProfile() {
   try { await studentLoadAll(); }
   catch (e) { app.innerHTML = T("student.renderStudentProfile_2", { e, esc }); return; }
   const trq = await studentLoadTeacherReqs();
+  const grq = await getGradeRequest(fbStudentId()).catch(() => null);
   const s = fbProfile || {};
   const atts = studentData.attempts || [];
   const { avg, best } = profileStats(atts);
   const row = (lbl, val, ltr) => T("student.row_5", { esc, lbl, ltr, val });
-  app.innerHTML = T("student.renderStudentProfile_3", { atts, avg, best, closing, esc, fbUser, row, s, sAvatarHtml, sLevelCardHtml, studentTabs, studentTeachersCardHtml, trq });
+  const gradeReqCardHtml = T("student.gradeReqCard", { GRADES, esc, grq, s });
+  app.innerHTML = T("student.renderStudentProfile_3", { atts, avg, best, closing, esc, fbUser, gradeReqCardHtml, grq, row, s, sAvatarHtml, sLevelCardHtml, studentTabs, studentTeachersCardHtml, trq });
   bindStudentTabs();
   bindStudentTeachers();
+  // طلب تغيير الصف: دايلوج بسيط يروح لمدرسك أو الأدمن
+  const grMsg = document.getElementById("gr-msg");
+  const grSay = (t, ok) => { if (grMsg) { grMsg.className = "msg " + (ok ? "good" : "bad"); grMsg.textContent = t; } };
+  const grOpen = document.getElementById("gr-open");
+  if (grOpen) grOpen.onclick = () => {
+    const ov = openConfirmOverlay(T("student.gradeReqDialog", { GRADES, esc, s }));
+    ov.querySelector("#gr-cancel").onclick = () => ov.remove();
+    ov.querySelector("#gr-send").onclick = async () => {
+      const dm = ov.querySelector("#gr-dmsg");
+      const toGrade = ov.querySelector("#gr-to").value;
+      const err = validateGradeRequestChoice(s.grade, toGrade, GRADES);
+      if (err) { dm.className = "msg bad"; dm.textContent = err; return; }
+      const btn = ov.querySelector("#gr-send"); btn.disabled = true;
+      try {
+        await saveGradeRequest(fbStudentId(), buildGradeRequestDoc({ studentId: fbStudentId(), studentName: s.name, email: fbUser.email, fromGrade: s.grade, toGrade, reason: ov.querySelector("#gr-reason").value, teacherIds: s.teacherIds || [], now: serverNow() }));
+        ov.remove();
+        renderStudentProfile();
+      } catch (e) { btn.disabled = false; dm.className = "msg bad"; dm.textContent = "مشكلة في إرسال الطلب: " + (e.message || e); }
+    };
+  };
+  const grDismiss = document.getElementById("gr-dismiss");
+  if (grDismiss) grDismiss.onclick = async () => {
+    grDismiss.disabled = true;
+    try { await deleteGradeRequest(fbStudentId()); renderStudentProfile(); }
+    catch (e) { grDismiss.disabled = false; grSay("مشكلة: " + (e.message || e)); }
+  };
   import("./course-cert.js").then((m) => m.mountCourseCerts(document.getElementById("sp-teachers"))).catch(() => {});
   import("./reviews.js").then((m) => m.mountReviews(document.getElementById("sp-teachers"))).catch(() => {});
   import("./contact.js").then((m) => m.mountContact(document.getElementById("sp-teachers"))).catch(() => {});
@@ -85,7 +115,7 @@ export async function renderStudentProfile() {
   if (del) del.onclick = async () => {
     if (!confirm("متأكد إنك عايز تحذف صورتك؟")) return;
     try {
-      await updateStudent(fbUser.uid, { avatar: removeField() });
+      await updateStudent(fbStudentId(), { avatar: removeField() });
       fbProfile.avatar = null;
       renderStudentProfile();
     } catch (e) { msg.className = "msg bad"; msg.textContent = "مشكلة في الحذف: " + (e.message || e); }
@@ -120,7 +150,7 @@ function sAvatarSave(file, msg) {
         const min = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, size, size);
         const dataUrl = c.toDataURL("image/jpeg", 0.82);
-        await updateStudent(fbUser.uid, { avatar: dataUrl });
+        await updateStudent(fbStudentId(), { avatar: dataUrl });
         fbProfile.avatar = dataUrl;
         renderStudentProfile();
       } catch (e) { msg.className = "msg bad"; msg.textContent = "مشكلة في الحفظ: " + (e.message || e); }

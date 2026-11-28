@@ -50,6 +50,34 @@ export function sLevelFor(points) {
 export function rolePortal(role) {
   if (role === "student") return "student";
   if (role === "teacher" || role === "teacherSuspended" || role === "teacherSubExpired") return "teacher";
-  if (role === "admin") return "admin";
+  if (role === "admin" || role === "adminSuspended") return "admin";
   return "";
+}
+
+/* ---------- تسجيل الدخول بالموبايل (الطلاب) ----------
+   رقم الموبايل هو هوية الطالب على المنصة. جوه Firebase Auth بيتحوّل لإيميل صناعي
+   على دومين خاص بنا، والإيميل الحقيقي مش مطلوب من الطالب أصلاً.
+   لما المدرس يعيد توليد الباسورد المؤقت مش بنقدر نغيّر باسورد حساب قايم من المتصفح،
+   فبنعمل حساب Auth جديد بنفس الرقم + لاحقة تدوير (+1 و+2...)، وبنربطه بنفس ملف الطالب. */
+export const PHONE_EMAIL_DOMAIN = "phone.elmestar.app";
+const PHONE_EMAIL_RE = /^01\d{9}(?:\+\d+)?@phone\.elmestar\.app$/;
+
+/** إيميل الدخول الصناعي لرقم موبايل موحّد (01xxxxxxxxx). alias = رقم التدوير بعد إعادة توليد الباسورد. */
+export function phoneToAuthEmail(phone, alias) {
+  return String(phone) + (alias ? "+" + alias : "") + "@" + PHONE_EMAIL_DOMAIN;
+}
+
+/** إيميل الدخول من لاحقة الفهرس (phoneIndex.alias: الرقم أو الرقم+التدوير). */
+export const aliasToAuthEmail = (alias) => String(alias) + "@" + PHONE_EMAIL_DOMAIN;
+
+/** هل الإيميل ده صناعي (حساب دخول بالموبايل)؟ */
+export function isPhoneAuthEmail(email) {
+  return PHONE_EMAIL_RE.test(String(email || "").toLowerCase());
+}
+
+/** لو المدخل في خانة الدخول رقم موبايل (مش إيميل) بيرجّع الرقم الموحّد 01xxxxxxxxx، ولو إيميل أو رقم غلط بيرجّع null. */
+export function loginInputToPhone(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.includes("@")) return null;
+  return normalizeEgPhone(s);
 }

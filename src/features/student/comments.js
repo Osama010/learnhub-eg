@@ -31,7 +31,7 @@ export function mountLessonComments(anchor, lesson, uid, profile) {
           const ref = await addLessonComment(doc);
           list.push({ ...doc, id: ref.id, createdAt: { seconds: Math.floor(Date.now() / 1000) } });
           draw(); showToast("سؤالك وصل للمدرس ✅");
-        } catch (e) { send.disabled = false; msg.className = "msg bad"; msg.textContent = "مشكلة في الإرسال: " + (e.message || e); }
+        } catch (e) { send.disabled = false; msg.className = "msg bad"; msg.textContent = /permission/i.test(String((e && e.code) || e)) ? "استنى دقيقة بين كل سؤال والتاني." : "مشكلة في الإرسال: " + (e.message || e); }
       };
     };
     box.querySelector("#cm-open").onclick = async (ev) => {

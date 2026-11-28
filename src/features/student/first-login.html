@@ -33,3 +33,19 @@
       <div class="center muted u-mt8px"><a href="#/login" id="fl-back" class="u-cvarprimarydark">رجوع لصفحة الدخول</a></div>
     </div>
     ${closing()}
+<!-- @@ student.renderForcePasswordChange | closing -->
+
+    <div class="hdr u-mt32px">
+      <h1>اختار باسوردك الجديد 🔐</h1>
+      <div class="fact">الباسورد اللي دخلت بيه مؤقت — لازم تغيّره دلوقتي عشان تكمل</div>
+    </div>
+    <div class="card u-mw520px-m0auto">
+      <p class="muted u-fs14px">دي خطوة أمان مرة واحدة: اختار باسورد خاص بيك (6 أحرف أو أرقام على الأقل)، وبعدها هتدخل بيه كل مرة.</p>
+      <label class="flabel">الباسورد الجديد</label>
+      <input id="fp-pass1" type="password" class="inp ltr">
+      <label class="flabel">تأكيد الباسورد الجديد</label>
+      <input id="fp-pass2" type="password" class="inp ltr">
+      <button type="button" class="btn u-w100pc" id="fp-btn">حفظ ودخول</button>
+      <p class="msg bad" id="fp-msg"></p>
+    </div>
+    ${closing()}

@@ -18,7 +18,7 @@ const root = path.resolve(__dirname, "..");
   ok((form.match(/class="ts-grade"/g) || []).length === 12 && (form.match(/class="ts-stage-all"/g) || []).length === 3, "الفورم فيه 12 صف و3 مراحل");
   for (const f of ["docs/firestore.rules", "docs/firestore-rules.txt"]) {
     const r = fs.readFileSync(root + "/" + f, "utf8");
-    ok(r.includes("match /teacherSignups/{signupId}") && /allow get, list, update, delete: if isAdmin\(\);/.test(r.split("match /teacherSignups/")[1]), f + ": قاعدة teacherSignups");
+    ok(r.includes("match /teacherSignups/{signupId}") && /allow get, list, update, delete: if cap\("teachers_manage"\);/.test(r.split("match /teacherSignups/")[1]), f + ": قاعدة teacherSignups");
     ok((r.match(/\{/g) || []).length === (r.match(/\}/g) || []).length, f + ": الأقواس متزنة");
   }
   console.log("teacher-signup:" + n + " passed");

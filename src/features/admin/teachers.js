@@ -1,7 +1,8 @@
 import { authErrAr } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
-import { adminCache, adminLayout, adminLoad, adminLogAction, makePayment, renderAdmin } from "./shell.js";
+import { adminCache, adminLayout, adminLoad, adminLogAction, makePayment, myAdminAccess, renderAdmin } from "./shell.js";
+import { canDo } from "../../domain/permissions.js";
 import { teacherStagesText } from "./subjects.js";
 import { STAGES } from "./subjects.presenter.js";
 import { subChip } from "../../shared/subscriptions.js";
@@ -32,7 +33,7 @@ export function adminShowTeacher(id) {
   if (!t) return;
   const mine = (adminCache.students || []).filter((s) => (s.teacherIds || []).includes(id));
   showDetail("بيانات المدرس كاملة", [
-    ["الصورة", t.photoData ? T("admin.adminShowTeacher", { t }) : "—"],
+    ["الصورة", t.photoData ? T("admin.adminShowTeacher", { esc, t }) : "—"],
     ["الاسم", esc(t.name)],
     ["المادة", esc(t.subject || "—")],
     ["المراحل", esc((t.stages || []).join("، ") || "—")],
@@ -45,7 +46,9 @@ export function adminShowTeacher(id) {
     ["أسماء الطلاب", mine.length ? mine.map((s) => esc(s.name)).join("، ") : "—"],
     ["الاشتراك", `${subChip(subInfo(t))} ${subInfo(t).end ? "حتى " + subFmtDate(subInfo(t).end) : ""}`],
   ]);
-  // سجل المدفوعات + زر تسجيل دفعة جديدة جوه نفس المودال
+  // سجل المدفوعات + زر تسجيل دفعة جديدة جوه نفس المودال — للأدمن الأساسي بس (المدفوعات)
+  const acc = myAdminAccess();
+  if (!acc.isOwner) return;
   const ov = document.querySelectorAll(".overlay");
   const cur = ov[ov.length - 1];
   const pays = (adminCache.payments || []).filter((p) => p.teacherId === id);
@@ -61,6 +64,7 @@ export function adminShowTeacher(id) {
 /* مودال تسجيل دفعة اشتراك: بيحدّث اشتراك المدرس ويسجّل الدفعة في نفس الباتش.
    تاريخ النهاية بيتحسب تلقائي حسب النوع (شهر / 4 شهور / سنة) وقابل للتعديل. */
 function adminPaymentModal(t) {
+  if (!myAdminAccess().isOwner) { showToast("المدفوعات للأدمن الأساسي بس."); return; }
   const si = subInfo(t);
   const today = subDateStr(new Date());
   const defStart = today;
@@ -117,6 +121,11 @@ export function adminShowStudent(id) {
 
 export function adminTeachers() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
+  const acc = myAdminAccess();
+  const canManage = canDo(acc, "teachers_manage");
+  const canReview = canDo(acc, "content_review");
+  const isOwner = acc.isOwner;
+  if (editingTeacherId && !canManage) editingTeacherId = null;
   const teachers = adminCache.teachers || [];
   const students = adminCache.students || [];
   const editing = editingTeacherId ? (adminCache.teachers || []).find((t) => t.id === editingTeacherId) : null;
@@ -126,20 +135,31 @@ export function adminTeachers() {
   const subjectOptions = subjects.filter((s) => { const k = (s.name || "") + "|" + (s.stage || ""); if (seenSub.has(k)) return false; seenSub.add(k); return true; })
     .map((s) => T("admin.adminTeachers", { editing, esc, s })).join("");
   let signupsHtml = "";
-  try { signupsHtml = editing ? "" : T("admin.signupsCard", { esc, gradesSummary, signups: adminCache.signups || [], signupsError: adminCache.signupsError || "" }); }
+  try { signupsHtml = editing || !canManage ? "" : T("admin.signupsCard", { esc, gradesSummary, signups: adminCache.signups || [], signupsError: adminCache.signupsError || "" }); }
   catch (e) { console.warn("تعذر عرض طلبات المدرسين", e); }
-  const content = signupsHtml + T("admin.adminTeachers_2", { STAGES, SUB_TYPES, editing, esc, students, subChip, subDateStr, subEndDefault, subEndOf, subFmtDate, subInfo, subjectOptions, subjects, teacherStagesText, teachers });
+  const content = signupsHtml + T("admin.adminTeachers_2", { STAGES, SUB_TYPES, canManage, canReview, editing, esc, isOwner, students, subChip, subDateStr, subEndDefault, subEndOf, subFmtDate, subInfo, subjectOptions, subjects, teacherStagesText, teachers });
   adminLayout(content, "teachers");
   taPhotoData = null;
-  if (!editing) import("./promos.js").then((m) => m.mountPromos((document.getElementById("ta-add") || {}).closest ? document.getElementById("ta-add").closest(".card") : null)).catch(() => {});
-  if (!editing) import("./reviews.js").then((m) => m.mountReviewsAdmin((document.getElementById("ta-add") || {}).closest ? document.getElementById("ta-add").closest(".card") : null, teachers)).catch(() => {});
+  const addBtn = document.getElementById("ta-add");
+  if (isOwner && addBtn && !editing) import("./promos.js").then((m) => m.mountPromos(addBtn.closest(".card"))).catch(() => {});
+  if (canReview) import("./reviews.js").then((m) => m.mountReviewsAdmin(addBtn ? addBtn.closest(".card") : (document.querySelector("[data-rv-t]") || document.body).closest(".card"), teachers)).catch(() => {});
+  if (!canManage || !addBtn) {
+    // عرض فقط: مفيش فورم — بس أزرار العرض
+    document.querySelectorAll("[data-tv]").forEach((b) => b.onclick = () => adminShowTeacher(b.dataset.tv));
+    document.querySelectorAll("[data-tc]").forEach((b) => b.onclick = () => { location.hash = "#/admin/teacher-content/" + b.dataset.tc; });
+    document.querySelectorAll("[data-rv-t]").forEach((tr) => tr.onclick = (e) => {
+      if (e.target.closest("button") || e.target.closest("a")) return;
+      adminShowTeacher(tr.dataset.rvT);
+    });
+    return;
+  }
   const photoInp = document.getElementById("ta-photo");
   if (photoInp) photoInp.onchange = async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) { taPhotoData = null; return; }
     try {
       taPhotoData = await resizePhoto(f);
-      document.getElementById("ta-photo-prev").innerHTML = T("admin.adminTeachers_3", { taPhotoData });
+      document.getElementById("ta-photo-prev").innerHTML = T("admin.adminTeachers_3", { taPhotoData: esc(taPhotoData) });
     } catch (err) {
       taPhotoData = null;
       taMsg("الصورة دي مش مدعومة، جرّب صورة تانية (JPG أو PNG).");
@@ -152,7 +172,7 @@ export function adminTeachers() {
   const subAmountInp = document.getElementById("ta-subamount");
   const syncSubDisabled = () => {
     const free = subTypeSel.value === "free";
-    [subStartInp, subEndInp, subAmountInp].forEach((x) => { x.disabled = free; });
+    [subStartInp, subEndInp, subAmountInp].forEach((x) => { x.disabled = free || !isOwner; });
   };
   subTypeSel.onchange = () => {
     syncSubDisabled();
@@ -191,6 +211,7 @@ let activeSignup = null; // طلب مدرس اتضغط عليه "قبول": بي
 
 /* قبول طلب مدرس: ملّى فورم الإضافة ببياناته والأدمن يكمّل الباسورد المؤقت والاشتراك */
 function adminAcceptSignup(id) {
+  if (!canDo(myAdminAccess(), "teachers_manage")) { showToast("مش عندك صلاحية إدارة المدرسين."); return; }
   const g = (adminCache.signups || []).find((x) => x.id === id);
   if (!g) return;
   activeSignup = g;
@@ -221,6 +242,7 @@ function applySignupPrefill(g) {
 }
 
 async function adminRejectSignup(id) {
+  if (!canDo(myAdminAccess(), "teachers_manage")) { showToast("مش عندك صلاحية إدارة المدرسين."); return; }
   const g = (adminCache.signups || []).find((x) => x.id === id);
   if (!g) return;
   if (!confirm(`رفض طلب "${g.name}"؟ مش هيتبعتله إشعار، بلّغه بنفسك لو حابب.`)) return;
@@ -257,6 +279,7 @@ function resizePhoto(file) {
 }
 
 async function adminResetTeacher(id) {
+  if (!canDo(myAdminAccess(), "teachers_manage")) { showToast("مش عندك صلاحية تعديل المدرسين."); return; }
   const t = adminCache.teachers.find((x) => x.id === id);
   if (!t) return;
   if (!confirm(`هيتبعت إيميل إعادة ضبط الباسورد للمدرس "${t.name}" على ${t.email}. موافق؟`)) return;
@@ -273,6 +296,7 @@ function taMsg(t, good) {
 }
 
 async function adminSaveTeacher() {
+  if (!canDo(myAdminAccess(), "teachers_manage")) { showToast("مش عندك صلاحية تسجيل أو تعديل مدرسين."); return; }
   const subTypeEl = document.getElementById("ta-subtype");
   const form = presentTeacherForm({
     name: document.getElementById("ta-name").value,
@@ -287,6 +311,7 @@ async function adminSaveTeacher() {
   });
   if (form.error) return taMsg(form.error);
   const { name, subject, email, phone, stages, subType, subAmount, subStart: subStartStr, subEnd: subEndStr } = form.values;
+  const isOwner = myAdminAccess().isOwner; // الاشتراكات والمدفوعات للأدمن الأساسي بس
   const subData = subType === "free"
     ? { subType: "free", subAmount: 0, subStart: null, subEnd: null }
     : { subType, subAmount,
@@ -295,14 +320,14 @@ async function adminSaveTeacher() {
   if (editingTeacherId) {
     // تعديل بيانات مدرس موجود (السجل + النسخة العامة)
     try {
-      const newData = { name, subject, email, phone, stages, ...subData };
+      const newData = { name, subject, email, phone, stages, ...(isOwner ? subData : {}) };
       if (taPhotoData) newData.photoData = taPhotoData;
-      const pubUpd = { name, subject, stages, email, subType: subData.subType, subEnd: subData.subEnd };
+      const pubUpd = { name, subject, stages, email, ...(isOwner ? { subType: subData.subType, subEnd: subData.subEnd } : {}) };
       if (taPhotoData) pubUpd.avatar = taPhotoData;
       // لو الاشتراك اتجدد (تاريخ النهاية اتغير) سجّل الدفعة تلقائيًا مع الحفظ
       const oldT = (adminCache.teachers || []).find((x) => x.id === editingTeacherId) || {};
       const oldEnd = subEndOf(oldT), newEnd = subEndOf(subData);
-      const renewed = subData.subType !== "free" && (!oldEnd || !newEnd || oldEnd.getTime() !== newEnd.getTime());
+      const renewed = isOwner && subData.subType !== "free" && (!oldEnd || !newEnd || oldEnd.getTime() !== newEnd.getTime());
       const payment = renewed ? makePayment({ id: editingTeacherId, name }, subData) : null;
       adminLogAction("تعديل مدرس", "teacher", editingTeacherId, name, "");
       await useCases.updateTeacher(editingTeacherId, newData, pubUpd, payment);
@@ -327,15 +352,15 @@ async function adminSaveTeacher() {
       name, email, subject, phone, stages,
       photoData: taPhotoData || "",
       active: true,
-      ...subData,
+      ...(isOwner ? subData : { subType: "free", subAmount: 0, subStart: null, subEnd: null }),
       emailVerifyRequired: true, // حساب جديد: لازم يفعّل إيميله قبل أول دخول
       createdAt: serverNow(),
       ...(sgGrades.length ? { grades: sgGrades } : {}),
     };
     // نسخة عامة لصفحة التسجيل وتحذير "الإيميل مش مسجل" وصورة المدرس عند طلابه — من غير تليفون
-    const payment = subData.subType !== "free" ? makePayment({ id: uid, name }, subData, "أول اشتراك") : null;
+    const payment = isOwner && subData.subType !== "free" ? makePayment({ id: uid, name }, subData, "أول اشتراك") : null;
     adminLogAction("إضافة مدرس", "teacher", uid, name, `المادة: ${subject}`);
-    await useCases.addTeacher(uid, teacherDoc, { name, subject, stages, email, avatar: taPhotoData || "", active: true, subType: subData.subType, subEnd: subData.subEnd, ...(sgGrades.length ? { grades: sgGrades } : {}) }, payment);
+    await useCases.addTeacher(uid, teacherDoc, { name, subject, stages, email, avatar: taPhotoData || "", active: true, subType: isOwner ? subData.subType : "free", subEnd: isOwner ? subData.subEnd : null, ...(sgGrades.length ? { grades: sgGrades } : {}) }, payment);
     if (sg) {
       try { await setTeacherSignupStatus(sg.id, "accepted"); adminLogAction("قبول طلب مدرس", "teacher", uid, name, email); }
       catch (e2) { console.warn("المدرس اتضاف بس تعليم الطلب فشل", e2); }
@@ -354,6 +379,7 @@ async function adminSaveTeacher() {
 /* إيقاف مدرس مؤقتًا: مودال بيوضح الأثر (مش هيدخل، محتواه بيتقفل على طلابه، بيختفي من التسجيل)
    والإيقاف مبيمسحش حاجة — كل حاجة بترجع زي ما هي عند إلغاء الإيقاف */
 async function adminToggleTeacher(id) {
+  if (!canDo(myAdminAccess(), "teachers_manage")) { showToast("مش عندك صلاحية إيقاف المدرسين."); return; }
   const t = adminCache.teachers.find((x) => x.id === id);
   if (!t) return;
   const doToggle = async () => {
@@ -376,6 +402,7 @@ async function adminToggleTeacher(id) {
 /* حذف مدرس نهائيًا: مودال تحذير كامل (بياناته + كل محتواه + محاولات وتقييمات طلابه عليه)
    مع نصيحة تحميل نسخة من المحتوى الأول، وبعدين مسح شامل بـ deleteTeacherEverywhere */
 function adminDeleteTeacher(id) {
+  if (!myAdminAccess().isOwner) { showToast("الحذف النهائي للمدرسين للأدمن الأساسي بس."); return; }
   const t = adminCache.teachers.find((x) => x.id === id);
   if (!t) return;
   const mine = (adminCache.students || []).filter((s) => (s.teacherIds || []).includes(id)).length;

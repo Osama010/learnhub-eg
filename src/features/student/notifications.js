@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { renderBell } from "./notifications.view.js";
 import { sLessonOpen } from "../../domain/reporting.js";
 import { notificationsOf } from "../../domain/progress.js";
@@ -23,7 +23,7 @@ function items() {
 function markSeen() {
   const now = Date.now();
   try { localStorage.setItem(LS, String(now)); } catch (_) {}
-  try { if (fbProfile) fbProfile.notifSeenMs = now; if (fbUser) markStudentActiveDay(fbUser.uid, { notifSeenMs: now }).catch(() => {}); } catch (_) {}
+  try { if (fbProfile) fbProfile.notifSeenMs = now; if (fbUser) markStudentActiveDay(fbStudentId(), { notifSeenMs: now }).catch(() => {}); } catch (_) {}
 }
 
 export function mountBell() {

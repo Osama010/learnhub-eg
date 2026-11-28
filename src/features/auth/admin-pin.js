@@ -71,6 +71,8 @@ export async function renderAdminPinGate(afterHash) {
       const pin = document.getElementById("apg-pin").value.trim();
       if (!pin) return msg("اكتب الرقم السري.");
       if (await useCases.verifyAdminPin(email, doc, pin)) {
+        // ترحيل صامت: لو الفتح تم بهاش قديم (pinHash في مستند admins) نحفظه v2 في adminPins ونمسح القديم
+        if (doc && !doc.salt) { try { await useCases.setAdminPin(email, true, pin); } catch (_) {} }
         sessionStorage.setItem("admPinOk", fbUser.email);
         adminPinFails = 0;
         startIdleWatch();
@@ -91,7 +93,7 @@ export async function renderAdminPinGate(afterHash) {
       const verr = validateNewAdminPin(p1, p2);
       if (verr) return msg(verr);
       try {
-        await useCases.setAdminPin(email, doc, p1);
+        await useCases.setAdminPin(email, !!doc, p1);
         sessionStorage.setItem("admPinOk", fbUser.email);
         startIdleWatch();
         renderAdmin(afterHash || "#/admin");

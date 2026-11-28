@@ -12,19 +12,19 @@
     <div class="card logincard u-mw520px-m14pxauto0">
       <label class="flabel">الاسم بالكامل</label>
       <input id="rg-name" type="text" class="inp" placeholder="اكتب اسمك">
-      <label class="flabel">الإيميل</label>
-      <input id="rg-email" type="email" class="inp ltr" placeholder="student@example.com">
+      <label class="flabel">رقم موبايلك — ده اللي هتدخل بيه</label>
+      <input id="rg-phone" type="tel" class="inp ltr" placeholder="01xxxxxxxxx">
       <label class="flabel">السنة الدراسية</label>
       <select id="rg-grade" class="inp">
         <option value="">اختار السنة الدراسية</option>
         ${GRADES.map((g) => `<option>${g}</option>`).join("")}
       </select>
-      <label class="flabel">رقم الموبايل (واتساب)</label>
-      <input id="rg-phone" type="tel" class="inp ltr" placeholder="01xxxxxxxxx">
       <label class="flabel">رقم موبايل ولي الأمر (واتساب) — إجباري</label>
       <input id="rg-parent-phone" type="tel" class="inp ltr" placeholder="01xxxxxxxxx">
-      <label class="flabel">رقم سري (4 أرقام) — هتحتاجه أول مرة تدخل</label>
-      <input id="rg-pin" type="password" inputmode="numeric" maxlength="6" class="inp ltr" placeholder="مثال: 2580">
+      <label class="flabel">الباسورد (6 أحرف أو أرقام على الأقل)</label>
+      <input id="rg-pass1" type="password" class="inp ltr" placeholder="اختار باسورد">
+      <label class="flabel">تأكيد الباسورد</label>
+      <input id="rg-pass2" type="password" class="inp ltr" placeholder="اكتب الباسورد تاني">
       <label class="flabel">اختار مدرس واحد على الأقل</label>
       <div class="teachercheck" id="rg-teachers">
         ${regTeachersCache.length
@@ -34,7 +34,7 @@
       <p class="muted" id="rg-t-note" style="font-size:12.5px; display:none;">مفيش مدرسين للمرحلة دي لسه، جرّب مرحلة تانية أو كلّم الأدمن.</p>
       <button type="button" class="btn u-w100pc" id="rg-btn">سجّل الطلب</button>
       <p class="msg bad" id="rg-msg"></p>
-      <p class="muted u-fs13px">بعد ما المدرس يوافق، هتدخل بإيميلك ورقمك السري وتختار باسوردك بنفسك.</p>
+      <p class="muted u-fs13px">بعد التسجيل هتقدر تكلّم مدرسك واتساب عشان يفعّل حسابك، وأول ما يوافق هتدخل برقمك والباسورد.</p>
       <div class="center muted u-mt8px">عندك حساب؟ <a href="#/login" class="u-cvarprimarydark-fw700">سجّل دخولك</a></div>
     </div>
     ${closing()}</div>

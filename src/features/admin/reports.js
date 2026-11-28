@@ -1,10 +1,11 @@
 import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
-import { adminCache, adminLayout } from "./shell.js";
+import { adminCache, adminLayout, myAdminAccess } from "./shell.js";
+import { canDo } from "../../domain/permissions.js";
+import { bailIfSignedOut, showToast } from "../../shared/toast.js";
 import { teacherStagesText } from "./subjects.js";
 import { STAGES } from "./subjects.presenter.js";
 import { downloadBlob } from "../../shared/common.js";
-import { bailIfSignedOut } from "../../shared/toast.js";
 import { GRADES } from "../../domain/student.js";
 import { adminReportCsv, buildAdminReport } from "./reports.presenter.js";
 
@@ -20,6 +21,10 @@ function buildReport() {
 
 export function adminReports() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
+  const acc = myAdminAccess();
+  if (!canDo(acc, "reports_view")) { showToast("مش عندك صلاحية التقارير."); return; }
+  const isOwner = acc.isOwner;
+  if (reportState.type === "payments" && !isOwner) reportState.type = "students"; // المدفوعات للأدمن الأساسي بس
   const rep = buildReport();
   const teachers = adminCache.teachers || [];
   const subjects = adminCache.subjects || [];
@@ -35,7 +40,7 @@ export function adminReports() {
   } else {
     filtersHtml = T("admin.adminReports_5", { STAGES, reportState }) + filtersHtml;
   }
-  const content = T("admin.adminReports_6", { esc, filtersHtml, rep, typeBtn });
+  const content = T("admin.adminReports_6", { esc, filtersHtml, isOwner, rep, typeBtn });
   adminLayout(content, "reports");
   document.querySelectorAll("[data-rt]").forEach((b) => b.onclick = () => { reportState = { type: b.dataset.rt, teacher: "", status: "", grade: "", stage: "", kind: "", q: "", from: "", to: "", sub: "", month: "" }; adminReports(); });
   const bind = (id, key, ev) => { const el = document.getElementById(id); if (el) el[ev] = (e) => { reportState[key] = e.target.value.trim ? e.target.value.trim() : e.target.value; adminReports(); }; };

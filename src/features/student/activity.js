@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { sWatchedSet, studentData } from "./shell.js";
 import { markStudentActiveDay, addActivity, listActivityOfTeachers } from "../../main/data.js";
@@ -16,10 +16,10 @@ export function sPingActivity(kind, refId, teacherId, points) {
     const today = subDateStr(new Date());
     const upd = {};
     upd["activityDays." + today] = true;
-    markStudentActiveDay(fbUser.uid, upd).catch(() => {});
+    markStudentActiveDay(fbStudentId(), upd).catch(() => {});
     if (teacherId) {
       addActivity({
-        studentId: fbUser.uid, teacherId, kind, refId: refId || "",
+        studentId: fbStudentId(), teacherId, kind, refId: refId || "",
         grade: (fbProfile && fbProfile.grade) || "",
         points: Number(points) || 10,
         ts: serverNow(),
@@ -63,7 +63,7 @@ export async function sMyWeeklyRank() {
     if (!myGrade || !tids.length) return null;
     const ws = weekStartFriday();
     const snap = await listActivityOfTeachers(tids);
-    return weeklyRank({ activity: snap, weekStart: ws, grade: myGrade, studentId: fbUser.uid });
+    return weeklyRank({ activity: snap, weekStart: ws, grade: myGrade, studentId: fbStudentId() });
   } catch (_) { return null; }
 }
 export function sRankCardHtml(r) {

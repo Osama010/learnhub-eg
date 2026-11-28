@@ -6,12 +6,31 @@ service cloud.firestore {
     
     
     
-    function isAdmin() {
+    // صلاحيات الإدارة (v22): الأدمن الأساسي (إيميل ثابت) بيعمل كل حاجة. المشرف ليه مستند في admins
+    // فيه level + perms (خريطة مفاتيح محسوبة). المشرف الموقوف (active == false) مالوش أي صلاحية.
+    // مشرف قديم من غير level بيتعامل كـ "كامل" لحد ما الأدمن الأساسي يعدّل صلاحياته.
+    function verifiedAuth() {
       return request.auth != null
         && (request.auth.token.email_verified == true
-            || request.auth.token.firebase.sign_in_provider == "google.com")
-        && (request.auth.token.email == "osamaasas0@gmail.com"
-            || exists(/databases/$(database)/documents/admins/$(request.auth.token.email)));
+            || request.auth.token.firebase.sign_in_provider == "google.com");
+    }
+    function isOwner() {
+      return verifiedAuth() && request.auth.token.email == "osamaasas0@gmail.com";
+    }
+    function isStaff() {
+      return isOwner()
+        || (verifiedAuth()
+            && exists(/databases/$(database)/documents/admins/$(request.auth.token.email))
+            && get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.get("active", true) != false);
+    }
+    function staffDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data;
+    }
+    function cap(key) {
+      return isOwner()
+        || (isStaff()
+            && (staffDoc().get("perms", {}).get(key, false) == true
+                || !("level" in staffDoc())));
     }
     
     function teacherSubActive(tid) {
@@ -34,14 +53,43 @@ service cloud.firestore {
     }
 
     
-    function studentData() {
-      return get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
+    /* ربط حساب Auth الحالي بملف الطالب الأصلي (studentAuth): بيتكتب عند تدوير الباسورد المؤقت لطلبة الموبايل.
+       غيابه = الحساب أصلي (uid هو نفسه رقم ملف الطالب). */
+    function studentAuthMap() {
+      return get(/databases/$(database)/documents/studentAuth/$(request.auth.uid)).data;
+    }
+    function hasStudentAuthMap() {
+      return exists(/databases/$(database)/documents/studentAuth/$(request.auth.uid));
+    }
+    // رقم ملف الطالب الثابت: لطلبة الموبايل بعد التدوير بيختلف عن uid الحساب الحالي
+    function studentDocId() {
+      return hasStudentAuthMap() ? studentAuthMap().sid : request.auth.uid;
+    }
+    // حساب اتقفل بعد التدوير (المدرس ولّد باسورد مؤقت جديد) مالوش أي وصول
+    function studentAuthOk() {
+      return request.auth != null
+        && (!hasStudentAuthMap() || studentAuthMap().get("disabled", false) != true);
+    }
+    // حساب دخول بالموبايل: الإيميل صناعي على دوميننا (مفيش تفعيل إيميل — الهوية هي الرقم نفسه)
+    function isPhoneAccount() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email.matches("^01\\d{9}(\\+\\d+)?@phone\\.elmestar\\.app$");
     }
     
+    function studentData() {
+      return get(/databases/$(database)/documents/students/$(studentDocId())).data;
+    }
+    
+    // الطالب لازم يكون مفعّل إيميله أو داخل بحساب موبايل: من غير كده مفيش أي وصول لبيانات المنصة
+    // (تفعيل الإيميل بيثبت ملكيته، ورقم الموبايل بيثبته المدرس أو التسجيل الذاتي).
+    // mustChangePassword: طالب بباسورد مؤقت مابيدخلش المحتوى لحد ما يغيّره.
     function studentActive() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/students/$(request.auth.uid))
-        && studentData().get("status", "approved") != "suspended";
+      return studentAuthOk()
+        && (verifiedAuth() || isPhoneAccount())
+        && exists(/databases/$(database)/documents/students/$(studentDocId()))
+        && studentData().get("status", "approved") == "approved"
+        && studentData().get("mustChangePassword", false) != true;
     }
     
     function notSuspendedBy(tid) {
@@ -61,25 +109,48 @@ service cloud.firestore {
     
     
     match /admins/{email} {
-      allow read: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin();
-      allow delete: if isAdmin() && email != "osamaasas0@gmail.com";
+      // كل مشرف يقرا مستنده (عشان يعرف صلاحياته أو إنه اتوقف)، والطاقم يقرا القايمة (تاب المشرفين للعرض)
+      allow get: if (verifiedAuth() && request.auth.token.email == email) || isStaff();
+      allow list: if isStaff();
+      // إدارة المشرفين وصلاحياتهم للأدمن الأساسي بس. المشرف يغيّر الـ PIN بتاعه هو بس.
+      allow create: if isOwner();
+      allow update: if isOwner()
+        || (isStaff() && request.auth.token.email == email
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["pinHash"]));
+      allow delete: if isOwner() && email != "osamaasas0@gmail.com";
+    }
+
+    /* أرقام الـ PIN السرية للمشرفين في collection لوحدها: قايمة admins مقروءة لكل الطاقم، فالهاشات اتنقلت هنا —
+       كل مشرف يقرا ويكتب مستنده هو بس (أو الأدمن الأساسي). مفيش list نهائي. */
+    match /adminPins/{email} {
+      allow get: if isOwner() || (isStaff() && request.auth.token.email == email);
+      allow list: if false;
+      allow create, update: if (isOwner() || (isStaff() && request.auth.token.email == email))
+        && request.resource.data.keys().hasOnly(["salt", "pinHash"])
+        && request.resource.data.salt is string && request.resource.data.salt.size() == 32
+        && request.resource.data.pinHash is string && request.resource.data.pinHash.size() == 64;
+      allow delete: if isOwner();
     }
 
     
     
     match /settings/{docId} {
       allow read: if request.auth != null || docId == "footer" || docId == "stats" || docId == "about";
-      allow write: if isAdmin();
+      allow write: if isOwner();
     }
 
     
     match /teachers/{teacherId} {
-      allow get: if isAdmin() || request.auth.uid == teacherId;
-      allow list: if isAdmin();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin()
+      allow get: if isStaff() || request.auth.uid == teacherId;
+      allow list: if isStaff();
+      // تسجيل مدرس: صاحب صلاحية إدارة المدرسين (بدون اشتراك مدفوع، الاشتراكات للأدمن الأساسي)
+      allow create: if isOwner()
+        || (cap("teachers_manage") && request.resource.data.get("subType", "free") == "free");
+      // الحذف النهائي للأدمن الأساسي بس
+      allow delete: if isOwner();
+      allow update: if isOwner()
+        || (cap("teachers_manage")
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["subType", "subAmount", "subStart", "subEnd"]))
         || (isTeacher() && request.auth.uid == teacherId
             && request.resource.data.active == resource.data.active
             
@@ -90,11 +161,16 @@ service cloud.firestore {
     
     match /teachersPublic/{teacherId} {
       allow read: if true;
-      allow create, delete: if isAdmin();
+      allow create, delete: if cap("teachers_manage");
       
-      allow update: if isAdmin()
+      allow update: if isOwner()
+        || (cap("teachers_manage")
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["subType", "subEnd"]))
         || (isTeacher() && request.auth.uid == teacherId
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["avatar", "courseComplete", "pageBio", "pageOn", "pageStats"])
+            && request.resource.data.get("avatar", "") is string
+            && (request.resource.data.get("avatar", "") == "" || request.resource.data.get("avatar", "").matches("^(data:image/|https://).*$"))
+            && request.resource.data.get("avatar", "").size() <= 300000
             && request.resource.data.get("courseComplete", false) is bool
             && request.resource.data.get("pageOn", false) is bool
             && request.resource.data.get("pageBio", "") is string && request.resource.data.get("pageBio", "").size() <= 300
@@ -108,56 +184,63 @@ service cloud.firestore {
     
     
     
+    /* الفهرس العام: بيفضل مقروء للكل لأن فحص الـ PIN في أول دخول بيحصل قبل أي تسجيل دخول (من غير سيرفر مفيش حل تاني).
+       عشان كده الفهرس فيه بس status + pinHash + salt؛ studentId/teacherIds اتنقلوا لـ registrationMeta المقيّدة.
+       الهاش v2 (ملح عشوائي + 50 ألف لفة SHA-256) بدل sha256(email:PIN) اللي كان بيتكسر offline في ثوانٍ. */
     match /registrationLookup/{lookupId} {
       allow get: if true;
       allow list: if false;
-      allow create: if isAdmin()
+      allow create: if cap("students_manage")
         || (isTeacher()
-            && request.resource.data.keys().hasOnly(["saltEmail", "status", "studentId", "teacherIds", "authLinked", "addedBy"])
-            && request.resource.data.saltEmail == lookupId
+            && request.resource.data.keys().hasOnly(["status"])
             && lookupId == lookupId.lower()
-            && request.resource.data.status == "approved"
-            && request.resource.data.authLinked == true
-            && request.resource.data.addedBy == request.auth.uid
-            && request.resource.data.teacherIds == [request.auth.uid]
-            && request.resource.data.studentId is string
-            && request.resource.data.studentId.size() > 0)
-        || (request.resource.data.keys().hasOnly(["pinHash", "saltEmail", "status", "studentId", "teacherIds"])
-            && request.resource.data.status == "pending"
-            && request.resource.data.pinHash is string
-            && request.resource.data.pinHash.size() == 64
-            && request.resource.data.saltEmail == lookupId
-            && request.resource.data.studentId is string
-            && request.resource.data.teacherIds is list
-            && request.resource.data.teacherIds.size() > 0
-            && exists(/databases/$(database)/documents/students/$(request.resource.data.studentId))
-            && get(/databases/$(database)/documents/students/$(request.resource.data.studentId)).data.status == "pending"
-            && get(/databases/$(database)/documents/students/$(request.resource.data.studentId)).data.email == lookupId);
+            && request.resource.data.status == "approved");
       
       
       
       
-      allow update: if isAdmin() || isTeacher()
+      allow update: if cap("students_manage") || isTeacher()
         || (request.auth != null
             && request.auth.token.email == lookupId
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["authLinked", "pinHash"])
             && request.resource.data.get("pinHash", "") == "");
-      allow delete: if isAdmin() || isTeacher();
+      allow delete: if cap("students_delete") || cap("students_manage") || isTeacher();
+    }
+
+    /* ميتا التسجيل: studentId/teacherIds/authLinked — مش مقروءة للعموم. الطالب صاحب الإيميل (بعد التفعيل) يقراها عشان الربط،
+       والمدرسين والطاقم يقراها لشغل الموافقات. */
+    match /registrationMeta/{email} {
+      allow get: if cap("students_manage") || isTeacher()
+        || (verifiedAuth() && request.auth.token.email == email);
+      allow list: if cap("students_manage");
+      allow create: if cap("students_manage")
+        || (isTeacher()
+            && request.resource.data.keys().hasOnly(["studentId", "teacherIds", "authLinked", "addedBy"])
+            && request.resource.data.keys().hasAll(["studentId", "teacherIds", "authLinked", "addedBy"])
+            && request.resource.data.addedBy == request.auth.uid
+            && request.resource.data.authLinked == true
+            && request.resource.data.teacherIds == [request.auth.uid]
+            && request.resource.data.studentId is string
+            && request.resource.data.studentId.size() > 0)
+      allow update: if cap("students_manage") || isTeacher()
+        || (verifiedAuth() && request.auth.token.email == email
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["studentId", "authLinked"]));
+      allow delete: if cap("students_delete") || cap("students_manage") || isTeacher();
     }
 
     
     
     match /lessons/{lessonId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("content_review") || cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentActive()
             && resource.data.teacherId in studentData().teacherIds
             && notSuspendedBy(resource.data.teacherId)
             && teacherNotAdminSuspended(resource.data.teacherId));
       
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
         && request.resource.data.get("term", 1) == currentTerm());
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid
         && resource.data.get("term", 1) == currentTerm());
     }
 
@@ -165,7 +248,7 @@ service cloud.firestore {
     
     
     function mediaReader(tid) {
-      return isAdmin()
+      return cap("content_review")
         || (isTeacher() && tid == request.auth.uid)
         || (studentActive()
             && tid in studentData().teacherIds
@@ -179,16 +262,16 @@ service cloud.firestore {
 
     match /lessonMedia/{lessonId} {
       allow get: if mediaReader(resource.data.teacherId);
-      allow list: if isAdmin();
+      allow list: if cap("content_review");
       allow create, update: if isTeacher() && request.resource.data.teacherId == request.auth.uid
         && ownsLesson(lessonId)
         && request.resource.data.keys().hasOnly(["teacherId", "videoUrl", "pdfUrl", "pdfFile", "updatedAt"]);
-      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     match /lessonFileChunks/{chunkId} {
       allow get: if mediaReader(resource.data.teacherId);
-      allow list: if isAdmin();
+      allow list: if cap("content_review");
       allow create, update: if isTeacher() && request.resource.data.teacherId == request.auth.uid
         && ownsLesson(request.resource.data.lessonId)
         && request.resource.data.keys().hasOnly(["teacherId", "lessonId", "i", "data"])
@@ -196,89 +279,94 @@ service cloud.firestore {
         && request.resource.data.data.size() <= 800000
         && request.resource.data.i is int
         && chunkId == request.resource.data.lessonId + "_" + string(request.resource.data.i);
-      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     match /quizzes/{quizId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("content_review") || cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentActive()
             && resource.data.teacherId in studentData().teacherIds
             && notSuspendedBy(resource.data.teacherId)
             && teacherNotAdminSuspended(resource.data.teacherId));
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
         && request.resource.data.get("term", 1) == currentTerm());
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid
         && resource.data.get("term", 1) == currentTerm());
     }
 
     
     
     match /announcements/{annId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("content_review")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentActive()
             && resource.data.teacherId in studentData().teacherIds
             && notSuspendedBy(resource.data.teacherId)
             && teacherNotAdminSuspended(resource.data.teacherId));
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     
     match /questionBank/{qId} {
-      allow get, list: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow get, list: if cap("content_review") || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     
     match /studentNotes/{noteId} {
-      allow get, list: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow get, list: if cap("content_review") || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     
     
     match /exams/{examId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("content_review")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentActive()
             && resource.data.teacherId in studentData().teacherIds
             && notSuspendedBy(resource.data.teacherId)
             && teacherNotAdminSuspended(resource.data.teacherId));
-      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
         && request.resource.data.get("term", 1) == currentTerm());
-      allow update, delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid
         && resource.data.get("term", 1) == currentTerm());
     }
 
     
     
     match /quizAttempts/{attemptId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
-        || (request.auth != null && request.auth.uid == resource.data.studentId);
-      allow create, update: if request.auth != null
-        && request.auth.uid == request.resource.data.studentId
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
+      // الدرجة بتتكتب مرة واحدة بس (أول محاولة): الإنشاء بسقف الدرجة، والتعديل مقفول بالكامل
+      allow create: if request.auth != null
+        && studentDocId() == request.resource.data.studentId
         && studentActive()
         && request.resource.data.teacherId in studentData().teacherIds
-        && notSuspendedBy(request.resource.data.teacherId);
+        && notSuspendedBy(request.resource.data.teacherId)
+        && request.resource.data.score is int && request.resource.data.score >= 0
+        && request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 200
+        && request.resource.data.score <= request.resource.data.total;
+      allow update: if false;
       
-      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow delete: if cap("students_delete") || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     
     
     
     match /lessonRatings/{ratingId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
-        || (request.auth != null && request.auth.uid == resource.data.studentId);
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
       allow create, update: if request.auth != null
-        && request.auth.uid == request.resource.data.studentId
-        && ratingId == request.auth.uid + "_" + request.resource.data.lessonId
+        && studentDocId() == request.resource.data.studentId
+        && ratingId == studentDocId() + "_" + request.resource.data.lessonId
         && request.resource.data.stars is int
         && request.resource.data.stars >= 1
         && request.resource.data.stars <= 5
@@ -286,13 +374,13 @@ service cloud.firestore {
         && request.resource.data.teacherId in studentData().teacherIds
         && notSuspendedBy(request.resource.data.teacherId);
       
-      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow delete: if cap("students_delete") || (isTeacher() && resource.data.teacherId == request.auth.uid);
     }
 
     
     // الحصص المباشرة (جديد): المدرس بيضيف لينك Zoom/Meet وميعاد، وطلابه بيقروا
     match /liveClasses/{liveId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("content_review")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentActive()
             && resource.data.teacherId in studentData().teacherIds
@@ -305,19 +393,65 @@ service cloud.firestore {
         && request.resource.data.startsAt is timestamp
         && request.resource.data.get('grade', '') is string;
       allow update: if false;
-      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    // طلبات تغيير الصف (v22): الطالب يبعت طلب واحد (مستنده باسمه)، والمدرس أو الأدمن يوافق أو يرفض
+    match /gradeRequests/{sid} {
+      allow get: if cap("students_manage")
+        || (isTeacher() && request.auth.uid in resource.data.teacherIds)
+        || (studentAuthOk() && studentDocId() == sid);
+      allow list: if cap("students_manage")
+        || (isTeacher() && request.auth.uid in resource.data.teacherIds);
+      allow create: if request.auth != null
+        && studentDocId() == sid
+        && studentActive()
+        && request.resource.data.keys().hasOnly(['studentId', 'studentName', 'email', 'fromGrade', 'toGrade', 'reason', 'teacherIds', 'status', 'createdAt'])
+        && request.resource.data.studentId == studentDocId()
+        && request.resource.data.status == "pending"
+        && request.resource.data.fromGrade == studentData().grade
+        && request.resource.data.toGrade is string && request.resource.data.toGrade.size() >= 3 && request.resource.data.toGrade.size() <= 60
+        && request.resource.data.toGrade != request.resource.data.fromGrade
+        && request.resource.data.get("reason", "") is string && request.resource.data.get("reason", "").size() <= 200
+        && request.resource.data.teacherIds == studentData().teacherIds
+        && request.resource.data.studentName is string && request.resource.data.studentName.size() <= 80
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time;
+      allow update: if ((isTeacher() && request.auth.uid in resource.data.teacherIds) || cap("students_manage"))
+        && resource.data.status == "pending"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "answeredAt", "answeredBy"])
+        && request.resource.data.status in ["accepted", "rejected"]
+        && request.resource.data.answeredBy is string;
+      allow delete: if cap("students_manage")
+        || (isTeacher() && request.auth.uid in resource.data.teacherIds)
+        || (studentAuthOk() && studentDocId() == sid);
     }
 
     // لوحة شرف الكويزات (جديد): كل طالب بيكتب مستنده هو بس (اسمه الأول ومتوسطه)، وطلاب نفس المدرس بيقروا
     match /quizBoard/{entryId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentActive()
             && resource.data.teacherId in studentData().teacherIds
             && notSuspendedBy(resource.data.teacherId));
-      allow create, update: if studentActive()
-        && request.auth.uid == request.resource.data.studentId
-        && entryId == request.auth.uid + '_' + request.resource.data.teacherId
+      allow update: if studentActive()
+        && studentDocId() == request.resource.data.studentId
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.sum >= resource.data.sum
+        && request.resource.data.sum - resource.data.sum <= 100
+        && request.resource.data.count >= resource.data.count
+        && request.resource.data.count - resource.data.count <= 1
+        && request.resource.data.keys().hasOnly(['teacherId', 'studentId', 'name', 'grade', 'sum', 'count', 'avg', 'hidden', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30
+        && request.resource.data.grade is string && request.resource.data.grade.size() <= 60
+        && request.resource.data.avg is number && request.resource.data.avg >= 0 && request.resource.data.avg <= 100
+        && request.resource.data.sum <= 1000000
+        && request.resource.data.count <= 10000
+        && request.resource.data.hidden is bool;
+      allow create: if studentActive()
+        && studentDocId() == request.resource.data.studentId
+        && entryId == studentDocId() + '_' + request.resource.data.teacherId
         && request.resource.data.teacherId in studentData().teacherIds
         && notSuspendedBy(request.resource.data.teacherId)
         && request.resource.data.keys().hasOnly(['teacherId', 'studentId', 'name', 'grade', 'sum', 'count', 'avg', 'hidden', 'updatedAt'])
@@ -327,22 +461,22 @@ service cloud.firestore {
         && request.resource.data.avg is number && request.resource.data.avg >= 0 && request.resource.data.avg <= 100
         && request.resource.data.sum is number && request.resource.data.sum >= 0 && request.resource.data.sum <= 1000000
         && request.resource.data.hidden is bool;
-      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == resource.data.studentId);
+      allow delete: if cap("students_delete") || (studentAuthOk() && studentDocId() == resource.data.studentId);
     }
 
     // أكواد التجربة والخصم (جديد): الأدمن بس
     match /promoCodes/{code} {
-      allow get, list, create, update, delete: if isAdmin();
+      allow get, list, create, update, delete: if isOwner();
     }
 
 
     // نشاط الدروس (جديد، تتبّع الفيديو والـ PDF): الطالب بيكتب مستند واحد لكل درس باسمه، والمدرس بيقرا مستندات دروسه
     match /videoWatch/{wid} {
-      allow get, list: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow get, list: if cap("reports_view") || (isTeacher() && resource.data.teacherId == request.auth.uid);
       allow create, update: if studentActive()
-        && request.auth.uid == request.resource.data.studentId
+        && studentDocId() == request.resource.data.studentId
         && request.resource.data.lessonId is string && request.resource.data.lessonId.size() <= 40
-        && wid == request.auth.uid + '_' + request.resource.data.lessonId
+        && wid == studentDocId() + '_' + request.resource.data.lessonId
         && request.resource.data.teacherId in studentData().teacherIds
         && notSuspendedBy(request.resource.data.teacherId)
         && get(/databases/$(database)/documents/lessons/$(request.resource.data.lessonId)).data.teacherId == request.resource.data.teacherId
@@ -353,7 +487,7 @@ service cloud.firestore {
         && request.resource.data.get('finishedAt', 0) is number && request.resource.data.get('pdfAt', 0) is number
         && request.resource.data.get('pct', 0) is number && request.resource.data.get('pct', 0) <= 100
         && request.resource.data.updatedAt is number;
-      allow delete: if isAdmin();
+      allow delete: if cap("students_delete");
     }
 
     // تقييمات المدرسين (جديد): المعتمد بس (approved) مقروء للكل، والطالب بيكتب تقييمه بعد ما المدرس يعلن اكتمال الكورس، والأدمن بيوافق
@@ -366,31 +500,31 @@ service cloud.firestore {
         && request.resource.data.updatedAt is number;
     }
     match /teacherReviews/{rid} {
-      allow get: if request.auth != null && (resource == null || resource.data.status == 'approved' || isAdmin() || resource.data.studentId == request.auth.uid);
+      allow get: if request.auth != null && (resource == null || resource.data.status == 'approved' || cap("content_review") || (studentAuthOk() && resource.data.studentId == studentDocId()));
       allow list: if resource.data.status == 'approved'
-        || isAdmin()
-        || (request.auth != null && resource.data.studentId == request.auth.uid);
+        || cap("content_review")
+        || (studentAuthOk() && resource.data.studentId == studentDocId());
       allow create: if studentActive()
-        && request.auth.uid == request.resource.data.studentId
-        && rid == request.auth.uid + '_' + request.resource.data.teacherId
+        && studentDocId() == request.resource.data.studentId
+        && rid == studentDocId() + '_' + request.resource.data.teacherId
         && request.resource.data.teacherId in studentData().teacherIds
         && notSuspendedBy(request.resource.data.teacherId)
         && exists(/databases/$(database)/documents/teachersPublic/$(request.resource.data.teacherId))
         && get(/databases/$(database)/documents/teachersPublic/$(request.resource.data.teacherId)).data.get('courseComplete', false) == true
         && reviewShapeOk();
-      allow update: if isAdmin()
+      allow update: if cap("content_review")
         || (studentActive()
-            && resource.data.studentId == request.auth.uid
+            && resource.data.studentId == studentDocId()
             && request.resource.data.studentId == resource.data.studentId
             && request.resource.data.teacherId == resource.data.teacherId
             && reviewShapeOk());
-      allow delete: if isAdmin() || (request.auth != null && resource.data.studentId == request.auth.uid);
+      allow delete: if cap("content_review") || (studentAuthOk() && resource.data.studentId == studentDocId());
     }
 
     // وضع ولي الأمر (جديد): لقطة تقدّم بكود عشوائي طويل. القراءة بالكود بس (get)، من غير list. الكتابة للطالب صاحبها
     function parentShapeOk() {
       return request.resource.data.keys().hasOnly(['studentId', 'name', 'grade', 'stats', 'weak', 'recent', 'updatedAt'])
-        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.studentId == studentDocId()
         && request.resource.data.name is string && request.resource.data.name.size() <= 30
         && request.resource.data.grade is string && request.resource.data.grade.size() <= 60
         && request.resource.data.stats is map
@@ -400,10 +534,10 @@ service cloud.firestore {
     }
     match /parentViews/{code} {
       allow get: if true;
-      allow list: if isAdmin() || (request.auth != null && resource.data.studentId == request.auth.uid);
+      allow list: if cap("students_manage") || (studentAuthOk() && resource.data.studentId == studentDocId());
       allow create: if studentActive() && code.size() >= 20 && code.size() <= 40 && parentShapeOk();
-      allow update: if studentActive() && resource.data.studentId == request.auth.uid && parentShapeOk();
-      allow delete: if isAdmin() || (request.auth != null && resource.data.studentId == request.auth.uid);
+      allow update: if studentActive() && resource.data.studentId == studentDocId() && parentShapeOk();
+      allow delete: if cap("students_delete") || (studentAuthOk() && resource.data.studentId == studentDocId());
     }
 
     // حالة المستخدم عبر الأجهزة (جديد): كل مستخدم (طالب/مدرس/أدمن) بيقرا ويكتب مستنده هو بس
@@ -431,9 +565,13 @@ service cloud.firestore {
 
     // تواصل الطلاب مع المدرس (جديد): رقم واتساب ولينك جروب. المدرس بيكتب مستنده، وطلابه المسجلين عنده بس بيقروا
     match /teacherContact/{tid} {
-      allow get: if isAdmin()
+      allow get: if cap("content_review")
         || (isTeacher() && request.auth.uid == tid)
-        || (studentActive() && tid in studentData().teacherIds && notSuspendedBy(tid));
+        || (studentActive() && tid in studentData().teacherIds && notSuspendedBy(tid))
+        // طالب لسه pending (أو مرفوض): محتاج رقم مدرسه عشان يكلّمه يفعّل حسابه — الرقم ده مش سر (المدرس ناشره للطلاب)
+        || (studentAuthOk()
+            && exists(/databases/$(database)/documents/students/$(studentDocId()))
+            && tid in studentData().teacherIds);
       allow create, update: if isTeacher() && request.auth.uid == tid
         && request.resource.data.keys().hasOnly(['phone', 'groupLink', 'on', 'updatedAt'])
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 15
@@ -441,43 +579,56 @@ service cloud.firestore {
         && (request.resource.data.groupLink == '' || request.resource.data.groupLink.matches('^https://(chat[.]whatsapp[.]com|wa[.]me|t[.]me|telegram[.]me|telegram[.]dog)/.+'))
         && request.resource.data.on is bool
         && request.resource.data.updatedAt is number;
-      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == tid);
+      allow delete: if isOwner() || (request.auth != null && request.auth.uid == tid);
     }
 
     // أسئلة وتعليقات الدروس (جديد): طلاب نفس المدرس بيقروا، الطالب بيكتب باسمه ويحذف بتاعه، المدرس بيرد ويحذف
     match /lessonComments/{commentId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("content_review")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentActive()
             && resource.data.teacherId in studentData().teacherIds
             && notSuspendedBy(resource.data.teacherId));
       allow create: if studentActive()
-        && request.auth.uid == request.resource.data.studentId
+        && studentDocId() == request.resource.data.studentId
         && request.resource.data.teacherId in studentData().teacherIds
         && notSuspendedBy(request.resource.data.teacherId)
         && request.resource.data.keys().hasOnly(['lessonId', 'teacherId', 'studentId', 'studentName', 'text', 'createdAt'])
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 500;
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/commentRate/$(request.auth.uid)).data.at == request.time;
       allow update: if isTeacher()
         && resource.data.teacherId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'replyAt'])
         && request.resource.data.reply is string
         && request.resource.data.reply.size() <= 1000;
-      allow delete: if isAdmin()
+      allow delete: if isOwner()
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
-        || (request.auth != null && request.auth.uid == resource.data.studentId);
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
+    }
+
+    /* عدّاد إرسال الأسئلة: سؤال واحد كل دقيقة لكل طالب (بيتحدث في نفس الـ batch مع التعليق) */
+    match /commentRate/{uid} {
+      allow get, list: if false;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["at"])
+        && request.resource.data.at == request.time
+        && (!exists(/databases/$(database)/documents/commentRate/$(uid))
+            || resource.data.at < request.time - duration.value(60, "s"));
+      allow delete: if false;
     }
 
     match /library/{docId} {
       allow get, list: if request.auth != null;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if cap("content_manage");
     }
 
     
     match /subjects/{subjectId} {
-      allow read: if isAdmin() || isTeacher();
-      allow write: if isAdmin();
+      allow read: if isStaff() || isTeacher();
+      allow write: if cap("content_manage");
     }
 
     
@@ -485,7 +636,7 @@ service cloud.firestore {
     function teacherAddsStudent() {
       let d = request.resource.data;
       return isTeacher()
-        && d.keys().hasOnly(["name", "email", "grade", "phone", "parentPhone", "teacherIds", "status", "authLinked", "addedBy", "createdAt"])
+        && d.keys().hasOnly(["name", "email", "grade", "phone", "parentPhone", "teacherIds", "status", "authLinked", "mustChangePassword", "addedBy", "createdAt"])
         && d.keys().hasAll(["name", "email", "grade", "teacherIds", "status", "authLinked", "addedBy", "createdAt"])
         && d.status == "approved"
         && d.authLinked == true
@@ -496,7 +647,54 @@ service cloud.firestore {
         && d.grade is string && d.grade.size() <= 40
         && d.get("phone", "") is string && d.get("phone", "").size() <= 15
         && d.get("parentPhone", "") is string && d.get("parentPhone", "").size() <= 15
+        && d.get("mustChangePassword", false) is bool
         && d.createdAt == request.time;
+    }
+
+    /* فهرس موبايلات الطلاب (phoneIndex/{phone}): الرقم → لاحقة الدخول الحالية (alias) + رقم ملف الطالب + الحساب الحالي.
+       مقروء للعموم لأن صفحة الدخول بتحلّ الرقم لإيميل صناعي قبل أي تسجيل دخول (من غير سيرفر مفيش حل تاني).
+       مفيهوش اسم ولا أي بيانات شخصية — أرقام داخلية بس. */
+    match /phoneIndex/{phone} {
+      allow get: if true;
+      allow list: if false;
+      // تسجيل ذاتي بالموبايل: الطالب بينشئ فهرس رقمه بنفسه لحظة التسجيل (مع مستنده في نفس الدفعة، ومستنده بيتقفل لو الرقم اتاخد)
+      allow create: if (isPhoneAccount()
+            && request.resource.data.keys().hasOnly(["alias", "sid", "uid", "prevUids"])
+            && request.resource.data.keys().hasAll(["alias", "sid", "uid"])
+            && request.resource.data.alias == phone
+            && request.resource.data.sid == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.auth.token.email == phone + "@phone.elmestar.app"
+            && request.resource.data.get("prevUids", []) is list)
+        // مدرس بيضيف طالب: الفهرس بيتكتب مع مستند الطالب في نفس الدفعة (getAfter بيشوف المستند الجديد)
+        || (isTeacher()
+            && request.resource.data.keys().hasOnly(["alias", "sid", "uid", "prevUids"])
+            && request.resource.data.keys().hasAll(["alias", "sid", "uid"])
+            && request.resource.data.alias == phone
+            && request.resource.data.sid == request.resource.data.uid
+            && getAfter(/databases/$(database)/documents/students/$(request.resource.data.sid)).data.addedBy == request.auth.uid);
+      // تدوير الباسورد المؤقت: مدرس الطالب بس، ورقم الملف (sid) مابيتغيرش أبدًا
+      allow update: if isTeacher()
+        && request.resource.data.keys().hasOnly(["alias", "sid", "uid", "prevUids"])
+        && request.resource.data.sid == resource.data.sid
+        && request.auth.uid in get(/databases/$(database)/documents/students/$(resource.data.sid)).data.teacherIds;
+      allow delete: if isTeacher()
+        && request.auth.uid in get(/databases/$(database)/documents/students/$(resource.data.sid)).data.teacherIds;
+    }
+
+    /* ربط حسابات Auth المتدوّرة بملفات الطلاب (studentAuth/{uid} → sid): الطالب بيقرا مستنده بس عشان الجلسة تحلّ ملفه،
+       والمدرس بيكتب وقت التدوير (ربط الجديد + قفل القديم) والحذف. */
+    match /studentAuth/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if isTeacher()
+        && request.resource.data.keys().hasOnly(["sid", "disabled"])
+        && request.resource.data.keys().hasAll(["sid"])
+        && request.resource.data.get("disabled", false) is bool
+        && exists(/databases/$(database)/documents/students/$(request.resource.data.sid))
+        && request.auth.uid in get(/databases/$(database)/documents/students/$(request.resource.data.sid)).data.teacherIds;
+      allow delete: if isTeacher()
+        && request.auth.uid in get(/databases/$(database)/documents/students/$(resource.data.sid)).data.teacherIds;
     }
 
     match /students/{studentId} {
@@ -504,51 +702,75 @@ service cloud.firestore {
       
       
       
-      allow get: if isAdmin()
+      allow get: if isStaff()
         || (isTeacher() && request.auth.uid in resource.data.teacherIds)
-        || (request.auth != null && request.auth.uid == studentId)
-        || (request.auth != null && request.auth.token.email == resource.data.email
+        || (request.auth != null && studentAuthOk() && studentDocId() == studentId)
+        || (verifiedAuth() && request.auth.token.email == resource.data.email
             && resource.data.get("authLinked", false) != true);
       
       
       
-      allow list: if isAdmin()
+      allow list: if isStaff()
         || (isTeacher() && request.auth.uid in resource.data.teacherIds);
       
       
       
       
-      allow create: if isAdmin() || teacherAddsStudent()
-        || request.resource.data.status == "pending"
-        || (request.auth != null && request.auth.uid == studentId
+      allow create: if cap("students_manage") || teacherAddsStudent()
+        || (isPhoneAccount()
+            && request.auth.uid == studentId
+            && request.resource.data.keys().hasOnly(["name", "email", "grade", "phone", "parentPhone", "teacherIds", "status", "authLinked", "createdAt"])
+            && request.resource.data.keys().hasAll(["name", "email", "grade", "phone", "parentPhone", "teacherIds", "status", "authLinked", "createdAt"])
+            && request.resource.data.status == "pending"
+            && request.resource.data.authLinked == true
+            && request.resource.data.name is string && request.resource.data.name.size() >= 3 && request.resource.data.name.size() <= 80
+            && request.resource.data.email is string
+            && request.resource.data.email == request.auth.token.email
+            && request.resource.data.phone is string && request.resource.data.phone.matches("^01\\d{9}$")
+            && request.resource.data.email == request.resource.data.phone + "@phone.elmestar.app"
+            && request.resource.data.grade is string && request.resource.data.grade.size() <= 40
+            && request.resource.data.parentPhone is string && request.resource.data.parentPhone.matches("^01\\d{9}$")
+            && request.resource.data.parentPhone != request.resource.data.phone
+            && request.resource.data.teacherIds is list && request.resource.data.teacherIds.size() > 0 && request.resource.data.teacherIds.size() <= 10
+            && request.resource.data.createdAt == request.time)
+        || (verifiedAuth() && request.auth.uid == studentId
             && request.resource.data.email == request.auth.token.email
             && get(/databases/$(database)/documents/registrationLookup/$(request.auth.token.email)).data.status == "approved"
             && request.resource.data.status == "approved"
-            && request.resource.data.teacherIds == get(/databases/$(database)/documents/registrationLookup/$(request.auth.token.email)).data.teacherIds);
+            && request.resource.data.teacherIds == (exists(/databases/$(database)/documents/registrationMeta/$(request.auth.token.email))
+                ? get(/databases/$(database)/documents/registrationMeta/$(request.auth.token.email)).data.teacherIds
+                : get(/databases/$(database)/documents/registrationLookup/$(request.auth.token.email)).data.teacherIds));
       
-      allow update: if isAdmin()
+      allow update: if cap("students_manage")
         || (isTeacher() && request.auth.uid in resource.data.teacherIds)
         || (isTeacher() && !(request.auth.uid in resource.data.teacherIds)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["teacherIds"])
             && request.resource.data.teacherIds.toSet() == resource.data.teacherIds.toSet().union([request.auth.uid].toSet())
             && exists(/databases/$(database)/documents/teacherRequests/$(studentId + "_" + request.auth.uid))
             && get(/databases/$(database)/documents/teacherRequests/$(studentId + "_" + request.auth.uid)).data.status == "pending")
-        || (request.auth != null && request.auth.uid == studentId
+        || (request.auth != null && studentAuthOk() && studentDocId() == studentId
             && request.resource.data.status == resource.data.status
             && request.resource.data.email == resource.data.email
-            && request.resource.data.teacherIds == resource.data.teacherIds);
+            && request.resource.data.teacherIds == resource.data.teacherIds
+            && request.resource.data.grade == resource.data.grade
+            && (!isPhoneAccount() || request.resource.data.phone == resource.data.phone)
+            && request.resource.data.get("avatar", "") is string
+            && (request.resource.data.get("avatar", "") == "" || request.resource.data.get("avatar", "").matches("^(data:image/|https://).*$"))
+            && request.resource.data.get("avatar", "").size() <= 300000
+            && request.resource.data.get("phone", "") is string && request.resource.data.get("phone", "").matches("^\\d{0,15}$")
+            && request.resource.data.get("parentPhone", "") is string && request.resource.data.get("parentPhone", "").matches("^\\d{0,15}$"));
       
       
-      allow delete: if isAdmin()
+      allow delete: if cap("students_delete")
         || (isTeacher() && request.auth.uid in resource.data.teacherIds)
-        || (request.auth != null && request.auth.token.email == resource.data.email
+        || (verifiedAuth() && request.auth.token.email == resource.data.email
             && resource.data.get("authLinked", false) != true);
     }
 
     
     /* طلبات تسجيل المدرسين: أي حد (من غير دخول) يقدر يبعت طلب واحد بإيميله، والأدمن بس يقرا ويقبل ويرفض ويمسح */
     match /teacherSignups/{signupId} {
-      allow get, list, update, delete: if isAdmin();
+      allow get, list, update, delete: if cap("teachers_manage");
       allow create: if request.resource.data.keys().hasOnly(["name", "email", "phone", "subject", "grades", "stages", "bio", "promo", "status", "createdAt"])
         && request.resource.data.keys().hasAll(["name", "email", "phone", "subject", "grades", "stages", "status", "createdAt"])
         && request.resource.data.name is string && request.resource.data.name.size() >= 3 && request.resource.data.name.size() <= 80
@@ -566,14 +788,14 @@ service cloud.firestore {
     }
 
     match /teacherRequests/{reqId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("students_manage")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
-        || (request.auth != null && resource.data.studentId == request.auth.uid);
+        || (studentAuthOk() && resource.data.studentId == studentDocId());
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(["studentId", "teacherId", "studentName", "grade", "email", "status", "createdAt"])
-        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.studentId == studentDocId()
         && request.resource.data.email == request.auth.token.email
-        && reqId == request.auth.uid + "_" + request.resource.data.teacherId
+        && reqId == studentDocId() + "_" + request.resource.data.teacherId
         && request.resource.data.status == "pending"
         && request.resource.data.studentName is string
         && request.resource.data.teacherId is string
@@ -586,19 +808,19 @@ service cloud.firestore {
         && resource.data.status == "pending"
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
         && request.resource.data.status in ["accepted", "rejected"];
-      allow delete: if isAdmin()
+      allow delete: if cap("students_delete")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
-        || (request.auth != null && resource.data.studentId == request.auth.uid);
+        || (studentAuthOk() && resource.data.studentId == studentDocId());
     }
 
     match /subscriptionPayments/{paymentId} {
-      allow read, write: if isAdmin();
+      allow read, write: if isOwner();
     }
 
     
     match /adminLog/{entryId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin();
+      allow read: if cap("log_view");
+      allow create: if isStaff();
       allow update, delete: if false;
     }
 
@@ -607,12 +829,12 @@ service cloud.firestore {
     
     
     match /activityLog/{entryId} {
-      allow get, list: if isAdmin()
+      allow get, list: if cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (request.auth != null && studentActive()
             && resource.data.teacherId in studentData().teacherIds);
       allow create: if request.auth != null
-        && request.auth.uid == request.resource.data.studentId
+        && studentDocId() == request.resource.data.studentId
         && studentActive()
         && request.resource.data.teacherId in studentData().teacherIds
         && notSuspendedBy(request.resource.data.teacherId)
@@ -624,7 +846,7 @@ service cloud.firestore {
     
     match /broadcasts/{docId} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
+      allow write: if cap("announce_manage");
     }
   }
 }

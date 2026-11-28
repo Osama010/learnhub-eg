@@ -1,7 +1,8 @@
 
 import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
-import { adminCache, adminLayout, adminLoad, adminLogAction } from "./shell.js";
+import { adminCache, adminLayout, adminLoad, adminLogAction, myAdminAccess } from "./shell.js";
+import { canDo } from "../../domain/permissions.js";
 import { teacherStagesText } from "./subjects.js";
 import { STAGES } from "./subjects.presenter.js";
 import { adminShowStudent, adminShowTeacher, editingTeacherId, set_editingTeacherId } from "./teachers.js";
@@ -26,8 +27,8 @@ export function adminLogPage() {
   const ACTIONS = ["إضافة مدرس", "تعديل مدرس", "إيقاف مدرس مؤقتًا", "إلغاء إيقاف مدرس", "حذف مدرس نهائيًا", "قبول طالب", "حذف طالب نهائيًا", "نقل جماعي", "تغيير الترم", "إضافة مادة", "حذف مادة", "تسجيل دفعة", "نشر إعلان", "إيقاف إعلان"];
   const list = filterAdminLog(adminCache.log, logFilter);
   const content = T("admin.adminLogPage", { ACTIONS, esc, fmtTs, list, logFilter });
-  adminLayout(content + adminBackupCardHtml(), "log");
-  bindAdminBackup();
+  adminLayout(content + (myAdminAccess().isOwner ? adminBackupCardHtml() : ""), "log");
+  if (myAdminAccess().isOwner) bindAdminBackup();
   const lf = (id, key) => { const el = document.getElementById(id); if (el) el.onchange = (e) => { logFilter[key] = e.target.value; adminLogPage(); }; };
   lf("lf-action", "action"); lf("lf-from", "from"); lf("lf-to", "to");
 }
@@ -37,12 +38,16 @@ export function adminStats() {
   const teachers = adminCache.teachers || [];
   const students = adminCache.students || [];
   const { approved, pending } = studentStatusCounts(students);
-  const content = T("admin.adminStats", { STAGES, activeBroadcastText, adminCache, approved, esc, gradesOfStage, pending, stageOfGrade, statusChip, students, subChip, subFmtDate, subInfo, teacherStagesText, teachers, termCurrent, termName, tsToDate });
+  const acc = myAdminAccess();
+  const isOwner = acc.isOwner, canAnnounce = canDo(acc, "announce_manage");
+  const content = T("admin.adminStats", { STAGES, canAnnounce, isOwner, activeBroadcastText, adminCache, approved, esc, gradesOfStage, pending, stageOfGrade, statusChip, students, subChip, subFmtDate, subInfo, teacherStagesText, teachers, termCurrent, termName, tsToDate });
   adminLayout(content, "stats");
-  import("./renewals.js").then((m) => { const tb = document.querySelector(".tab[data-g]"); m.mountRenewals(tb && tb.parentElement, teachers); }).catch(() => {});
+  if (isOwner) import("./renewals.js").then((m) => { const tb = document.querySelector(".tab[data-g]"); m.mountRenewals(tb && tb.parentElement, teachers); }).catch(() => {});
   // تجديد سريع: يفتح فورم المدرس في تاب المدرسين
   document.querySelectorAll("[data-subren]").forEach((b) => b.onclick = () => { set_editingTeacherId(b.dataset.subren); location.hash = "#/admin/teachers"; });
-  document.getElementById("term-save").onclick = async () => {
+  const termSave = document.getElementById("term-save");
+  if (termSave) termSave.onclick = async () => {
+    if (!myAdminAccess().isOwner) return;
     const v = Number((document.querySelector('input[name="cur-term"]:checked') || {}).value || 1);
     const m = document.getElementById("term-msg");
     try {
@@ -56,6 +61,7 @@ export function adminStats() {
   // نشر/إيقاف الإعلان العام
   const bcPub = document.getElementById("bc-pub");
   if (bcPub) bcPub.onclick = async () => {
+    if (!canDo(myAdminAccess(), "announce_manage")) { showToast("مش عندك صلاحية الإعلانات."); return; }
     const m = document.getElementById("bc-msg");
     const text = document.getElementById("bc-text").value.trim();
     const audience = document.getElementById("bc-aud").value;
@@ -73,6 +79,7 @@ export function adminStats() {
   };
   const bcDel = document.getElementById("bc-del");
   if (bcDel) bcDel.onclick = async () => {
+    if (!canDo(myAdminAccess(), "announce_manage")) { showToast("مش عندك صلاحية الإعلانات."); return; }
     if (!confirm("إيقاف الإعلان الحالي؟ هيختفي من عند الكل فورًا.")) return;
     try {
       await useCases.clearBroadcast();

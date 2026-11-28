@@ -35,7 +35,7 @@ export function themeCycle() {
 export function platNavHtml(name, avatarUrl, profileHash) {
   const nm = String(name || "").trim();
   const av = avatarUrl
-    ? T("app.platNavHtml", { avatarUrl })
+    ? T("app.platNavHtml", { avatarUrl: esc(avatarUrl) })
     : T("app.platNavHtml_2", { esc, nm });
   return T("app.platNavHtml_3", { LOGO_ICON_SVG, av, esc, nm, profileHash, themeIcon });
 }

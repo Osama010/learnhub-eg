@@ -102,12 +102,19 @@
   <div class="foot">فكرة وإعداد: مهندس اسامه حسن عسس</div>
   <script>window.onload = function(){ window.print(); }<\/script>
   </body></html>
-<!-- @@ admin.adminStudents | adminFilter,all,esc,statusChip,students,teachers,waLink -->
+<!-- @@ admin.adminStudents | adminFilter,all,canDelete,canManage,esc,grqs,statusChip,students,teachers,waLink -->
 
+    ${canManage && grqs.length ? `<div class="card u-bord4pxsolidvaramber">
+      <h2 class="u-fs18px-mt0">طلبات تغيير الصف (${grqs.length})</h2>
+      ${grqs.map((r) => `<div class="btnrow u-justspacebetween-bord1pxsolidvarline-p8px0">
+        <span><b>${esc(r.studentName || "طالب")}</b> <span class="muted u-fs125px">من ${esc(r.fromGrade)} إلى ${esc(r.toGrade)}</span>${r.reason ? `<div class="muted u-fs12px">${esc(r.reason)}</div>` : ""}</span>
+        <span><button type="button" class="btn sm" data-grq-ok="${esc(r.id)}">قبول</button> <button type="button" class="btn sm red" data-grq-no="${esc(r.id)}">رفض</button></span>
+      </div>`).join("")}
+    </div>` : ""}
     <div class="card">
       <div class="btnrow" style="justify-content:space-between; align-items:center; flex-wrap:wrap;">
         <h2 class="u-fs18px-m0">الطلاب (${students.length} من ${all.length})</h2>
-        <button type="button" class="btn ghost small" id="st-transfer">📦 نقل جماعي بين الصفوف</button>
+        ${canManage ? `<button type="button" class="btn ghost small" id="st-transfer">📦 نقل جماعي بين الصفوف</button>` : ""}
       </div>
       <div class="filterrow u-mt10px">
         <select id="af-t" class="inp">
@@ -135,12 +142,12 @@
               <td>
                 <div class="btnrow">
                   <button type="button" class="btn sm ghost" data-sv="${s.id}">عرض</button>
-                  <button type="button" class="btn sm ghost" data-se="${s.id}">تعديل</button>
+                  ${canManage ? `<button type="button" class="btn sm ghost" data-se="${s.id}">تعديل</button>` : ""}
                   ${s.phone ? `<a class="btn sm green" target="_blank" href="${waLink(s.phone, "أهلاً " + s.name + "، معاك الأدمن من منصة الدروس.")}">واتساب</a>` : ""}
-                  ${s.status !== "approved" && s.status !== "suspended" ? `<button type="button" class="btn sm ghost" data-ap="${s.id}">قبول</button>` : ""}
-                  ${s.status === "approved" ? `<button type="button" class="btn sm" style="background:var(--amber);" data-ss="${s.id}">⛔ إيقاف</button>` : ""}
-                  ${s.status === "suspended" ? `<button type="button" class="btn sm" style="background:var(--green);" data-us="${s.id}">▶️ إلغاء الإيقاف</button>` : ""}
-                  <button type="button" class="btn sm red" data-sd="${s.id}">حذف نهائي</button>
+                  ${canManage && s.status !== "approved" && s.status !== "suspended" ? `<button type="button" class="btn sm ghost" data-ap="${s.id}">قبول</button>` : ""}
+                  ${canManage && s.status === "approved" ? `<button type="button" class="btn sm" style="background:var(--amber);" data-ss="${s.id}">⛔ إيقاف</button>` : ""}
+                  ${canManage && s.status === "suspended" ? `<button type="button" class="btn sm" style="background:var(--green);" data-us="${s.id}">▶️ إلغاء الإيقاف</button>` : ""}
+                  ${canDelete ? `<button type="button" class="btn sm red" data-sd="${s.id}">حذف نهائي</button>` : ""}
                 </div>
               </td>
             </tr>`;

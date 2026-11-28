@@ -1,6 +1,6 @@
 /* تنفيذ البورتس في الذاكرة: للاختبارات (من غير Firebase ولا متصفح). نفس العقد بالظبط. */
 export function memoryRepositories(seed = {}) {
-  const db = { students: new Map(), lookups: new Map(), requests: new Map(), results: [], content: [], ...seed };
+  const db = { students: new Map(), lookups: new Map(), meta: new Map(), requests: new Map(), results: [], content: [], ...seed };
   let nextId = 1;
   const log = [];
   const repos = {
@@ -10,7 +10,16 @@ export function memoryRepositories(seed = {}) {
       async update(id, patch) { if (!db.students.has(id)) throw new Error("not found"); Object.assign(db.students.get(id), patch); },
       async get(id) { return db.students.has(id) ? { ...db.students.get(id) } : null; },
       async replaceProfile(newId, data, oldId) { db.students.set(newId, { ...data }); if (oldId) db.students.delete(oldId); },
-      async createLinked(uid, data, lookup) { if (db.failLink) throw new Error("link failed"); db.students.set(uid, { ...data }); db.lookups.set(data.email, { ...lookup }); log.push(["createLinked", uid]); },
+      async createLinked(uid, data, lookup, meta) { if (db.failLink) throw new Error("link failed"); db.students.set(uid, { ...data }); db.lookups.set(data.email, { ...lookup }); db.meta.set(data.email, { ...meta }); log.push(["createLinked", uid]); },
+      async createLinkedPhone(uid, data, phone) { if (db.failLink) throw new Error("link failed"); db.students.set(uid, { ...data }); (db.phoneIndex = db.phoneIndex || new Map()).set(phone, { alias: phone, sid: uid, uid, prevUids: [] }); log.push(["createLinkedPhone", uid]); },
+      async registerPhone(uid, data) { if ((db.phoneIndex || new Map()).has(data.phone)) throw new Error("phone exists"); db.students.set(uid, { ...data }); (db.phoneIndex = db.phoneIndex || new Map()).set(data.phone, { alias: data.phone, sid: uid, uid, prevUids: [] }); log.push(["registerPhone", uid]); },
+      async rotateStudentAuth({ sid, phone, newUid, newAlias, prevUid }) {
+        const sa = (db.studentAuth = db.studentAuth || new Map()), px = db.phoneIndex.get(phone);
+        sa.set(newUid, { sid }); sa.set(prevUid, { sid, disabled: true });
+        db.phoneIndex.set(phone, { ...px, alias: newAlias, uid: newUid, prevUids: [...(px.prevUids || []), prevUid] });
+        db.students.get(sid).mustChangePassword = true;
+        log.push(["rotateStudentAuth", sid, newUid]);
+      },
       async register(data) { const id = "s" + nextId++; db.students.set(id, { ...data }); log.push(["register", id]); return id; },
       async changeStatus(id, email, status) {
         if (!db.students.has(id)) throw new Error("not found");
@@ -24,19 +33,38 @@ export function memoryRepositories(seed = {}) {
         db.results = db.results.filter((r) => r.studentId !== id);
         return { attCount: mine.filter((r) => r.kind === "attempt").length, rateCount: mine.filter((r) => r.kind === "rating").length };
       },
-      async removeWithIndex(id, email) { db.students.delete(id); if (email) db.lookups.delete(email); },
+      async removeWithIndex(id, email) { db.students.delete(id); if (email) { db.lookups.delete(email); db.meta.delete(email); } },
       async detachTeacher(teacherId) {
         let n = 0;
         for (const s of db.students.values()) if ((s.teacherIds || []).includes(teacherId)) { s.teacherIds = s.teacherIds.filter((t) => t !== teacherId); n++; }
         return n;
       },
+      async removePhoneEverywhere(sid, phone) {
+        const px = (db.phoneIndex || new Map()).get(phone);
+        db.students.delete(sid);
+        if (db.phoneIndex) db.phoneIndex.delete(phone);
+        if (px && db.studentAuth) [px.uid, ...(px.prevUids || [])].forEach((u) => db.studentAuth.delete(u));
+        log.push(["removePhoneEverywhere", sid]);
+      },
     },
     lookups: {
+      async getPhone(phone) { return (db.phoneIndex && db.phoneIndex.has(phone)) ? { ...db.phoneIndex.get(phone) } : null; },
       async update(email, patch) { const l = db.lookups.get(email); if (!l) throw new Error("no index"); Object.assign(l, patch); },
+      async updateMeta(email, patch) { const m = db.meta.get(email); if (!m) throw new Error("no meta"); Object.assign(m, patch); },
       async get(email) { return db.lookups.has(email) ? { ...db.lookups.get(email) } : null; },
-      async create(email, data) { db.lookups.set(email, { ...data }); },
-      async move(oldEmail, email, studentId, fallback) { const data = db.lookups.has(oldEmail) ? db.lookups.get(oldEmail) : fallback; db.lookups.set(email, { ...data, studentId, saltEmail: data.saltEmail || oldEmail }); db.lookups.delete(oldEmail); },
-      async addTeacher(email, teacherId) { const l = db.lookups.get(email); if (!l) throw new Error("no index"); l.teacherIds = [...new Set([...(l.teacherIds || []), teacherId])]; },
+      async getMeta(email) { return db.meta.has(email) ? { ...db.meta.get(email) } : null; },
+      async create(email, data, meta) { db.lookups.set(email, { ...data }); db.meta.set(email, { ...meta }); },
+      async move(oldEmail, email, studentId, fallback) {
+        const data = db.lookups.has(oldEmail) ? db.lookups.get(oldEmail) : { status: fallback.status };
+        db.lookups.set(email, { ...data }); db.lookups.delete(oldEmail);
+        const oldMeta = db.meta.get(oldEmail);
+        db.meta.set(email, oldMeta ? { ...oldMeta, studentId } : { studentId, teacherIds: fallback.teacherIds || [] });
+        db.meta.delete(oldEmail);
+      },
+      async addTeacher(email, teacherId) {
+        if (db.meta.has(email)) { const m = db.meta.get(email); m.teacherIds = [...new Set([...(m.teacherIds || []), teacherId])]; return; }
+        const l = db.lookups.get(email); if (!l) throw new Error("no index"); l.teacherIds = [...new Set([...(l.teacherIds || []), teacherId])]; // فهرس قديم قبل التقسيم
+      },
     },
     teachers: {
       async isEmailRegistered(email) { return (db.publicTeachers || []).includes(email); },
@@ -74,7 +102,10 @@ export function memoryRepositories(seed = {}) {
       async remove(email) { db.admins.delete(email); },
       async get(email) { return db.admins && db.admins.has(email) ? { ...db.admins.get(email) } : null; },
       async create(email, data) { (db.admins = db.admins || new Map()).set(email, { ...data }); },
-      async setPinHash(email, pinHash) { db.admins.get(email).pinHash = pinHash; },
+      async getPin(email) { return db.adminPins && db.adminPins.has(email) ? { ...db.adminPins.get(email) } : null; },
+      async setPin(email, salt, pinHash) { (db.adminPins = db.adminPins || new Map()).set(email, { salt, pinHash }); },
+      async clearLegacyPin(email) { const cur = db.admins && db.admins.get(email); if (cur) delete cur.pinHash; },
+      async update(email, patch) { const cur = db.admins.get(email); if (!cur) throw new Error("admin missing"); db.admins.set(email, { ...cur, ...patch }); },
     },
     auth: {
       async sendPasswordReset(email) { (db.resets = db.resets || []).push(email); },
@@ -89,6 +120,12 @@ export function memoryRepositories(seed = {}) {
         if (db.authUsers && db.authUsers.has(email)) { const e = new Error("exists"); e.code = "auth/email-already-in-use"; throw e; }
         (db.authUsers = db.authUsers || new Map()).set(email, password);
         return { uid: "auth-" + email, sendEmailVerification: async () => { db.verifySent = (db.verifySent || 0) + 1; } };
+      },
+      async createManagedUserWithPassword(email, password) {
+        if (db.authFail) { const e = new Error("fail"); e.code = db.authFail; throw e; }
+        if (db.authUsers && db.authUsers.has(email)) { const e = new Error("exists"); e.code = "auth/email-already-in-use"; throw e; }
+        (db.authUsers = db.authUsers || new Map()).set(email, password);
+        return { uid: "auth-" + email };
       },
     },
     joinRequests: {

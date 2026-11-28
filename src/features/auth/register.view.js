@@ -7,11 +7,11 @@ const el = (id) => document.getElementById(id);
 export function readRegisterForm() {
   return {
     name: el("rg-name").value,
-    email: el("rg-email").value,
-    grade: el("rg-grade").value,
     phone: el("rg-phone").value,
+    grade: el("rg-grade").value,
     parentPhone: el("rg-parent-phone").value,
-    pin: el("rg-pin").value,
+    password: el("rg-pass1").value,
+    password2: el("rg-pass2").value,
     teacherIds: Array.from(document.querySelectorAll(".rg-t:checked"))
       .filter((c) => { const row = c.closest(".rg-t-row"); return !row || row.style.display !== "none"; })
       .map((c) => c.value),

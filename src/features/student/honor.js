@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { esc } from "../../core/utils.js";
 import { boardDoc, boardId, boardKey, quizStatsOf, topOfBoard } from "../../domain/honor.js";
 import { listQuizBoard, saveQuizBoardEntry, serverNow } from "../../main/data.js";
@@ -17,9 +17,9 @@ async function syncMine(hidden, force) {
   for (const tid of tids) {
     const stats = quizStatsOf(studentData.attempts, tid);
     if (!stats.count) continue;
-    const k = "t4kBoardSync_" + fbUser.uid + "_" + tid, key = boardKey(stats, hidden);
+    const k = "t4kBoardSync_" + fbStudentId() + "_" + tid, key = boardKey(stats, hidden);
     if (!force && lsGet(k) === key) continue;
-    try { await saveQuizBoardEntry(boardId(fbUser.uid, tid), boardDoc({ uid: fbUser.uid, teacherId: tid, profile: fbProfile, stats, hidden, now: serverNow() })); lsSet(k, key); } catch (_) {}
+    try { await saveQuizBoardEntry(boardId(fbStudentId(), tid), boardDoc({ uid: fbStudentId(), teacherId: tid, profile: fbProfile, stats, hidden, now: serverNow() })); lsSet(k, key); } catch (_) {}
   }
 }
 const MEDAL = ["🥇", "🥈", "🥉"];
@@ -41,7 +41,7 @@ export async function mountHonorBoard(anchor) {
       const hidden = usGet("boardHidden", false) === true;
       await syncMine(hidden, force);
       const entries = await listQuizBoard(tids);
-      holder.innerHTML = cardHtml(topOfBoard(entries, { grade: fbProfile.grade, uid: fbUser.uid }), hidden);
+      holder.innerHTML = cardHtml(topOfBoard(entries, { grade: fbProfile.grade, uid: fbStudentId() }), hidden);
       const b = holder.querySelector("#hb-hide");
       if (b) b.onclick = async () => { b.disabled = true; usSet("boardHidden", !hidden); await draw(true).catch(() => {}); };
     };

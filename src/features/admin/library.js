@@ -1,8 +1,9 @@
 import { fbUser } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
-import { adminCache, adminLayout, adminLoad } from "./shell.js";
-import { bailIfSignedOut } from "../../shared/toast.js";
+import { adminCache, adminLayout, adminLoad, myAdminAccess } from "./shell.js";
+import { canDo } from "../../domain/permissions.js";
+import { bailIfSignedOut, showToast } from "../../shared/toast.js";
 import { useCases } from "../../main/compose.js";
 import { blankLibForm, libFormFrom, libItemDoc, validateLibForm } from "./library.presenter.js";
 
@@ -37,6 +38,7 @@ export function adminLibrary() {
 }
 
 async function adminSaveLibrary() {
+  if (!canDo(myAdminAccess(), "content_manage")) { showToast("مش عندك صلاحية المواد والمكتبة."); return; }
   const bad = validateLibForm(libForm);
   if (bad) return libMsg(bad);
   const data = libItemDoc(libForm);
@@ -54,6 +56,7 @@ async function adminSaveLibrary() {
 }
 
 async function adminDeleteLibrary(id) {
+  if (!canDo(myAdminAccess(), "content_manage")) { showToast("مش عندك صلاحية المواد والمكتبة."); return; }
   const it = (adminCache.library || []).find((x) => x.id === id);
   if (!confirm(`حذف "${(it && it.title) || "المحتوى"}" من المكتبة؟`)) return;
   try {

@@ -1,13 +1,15 @@
 import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
-import { adminCache, adminLayout, adminLoad, adminLogAction } from "./shell.js";
+import { adminCache, adminLayout, adminLoad, adminLogAction, myAdminAccess } from "./shell.js";
+import { canDo } from "../../domain/permissions.js";
 import { teacherStagesText } from "./subjects.js";
 import { adminShowStudent } from "./teachers.js";
 import { downloadBlob, statusChip } from "../../shared/common.js";
 import { openConfirmOverlay } from "../../shared/terms.js";
 import { bailIfSignedOut, showToast } from "../../shared/toast.js";
 import { confirmDeleteStudent, renderTransferPage, waLink } from "../../shared/transfer.js";
-import { listByTeacher, getLessonMedia } from "../../main/data.js";
+import { listByTeacher, getLessonMedia, listPendingGradeRequests, setGradeRequestStatus, deleteGradeRequest, updateStudent } from "../../main/data.js";
+import { serverNow } from "../../main/data.js";
 import { GRADES } from "../../domain/student.js";
 import { fmtTs } from "../../domain/format.js";
 import { lessonHasPdf, lessonHasVideo } from "../../domain/media.js";
@@ -90,17 +92,45 @@ function adminTeacherPrint(t, data, studentCount) {
 
 let adminFilter = { teacher: "", status: "", q: "" };
 
-export function adminStudents() {
+let adminGradeReqs = [];
+
+/* الرد على طلب تغيير صف من لوحة الأدمن (نفس منطق المدرس) */
+async function adminAnswerGradeReq(studentId, accept) {
+  const r = adminGradeReqs.find((x) => x.id === studentId);
+  if (!r) return;
+  if (accept && !confirm(`نقل ${r.studentName || "الطالب"} من «${r.fromGrade}» لـ «${r.toGrade}»؟`)) return;
+  try {
+    if (accept) {
+      await updateStudent(studentId, { grade: r.toGrade });
+      await deleteGradeRequest(studentId);
+      showToast(`اتنقل ${r.studentName || "الطالب"} لـ «${r.toGrade}» ✅`, "good");
+    } else {
+      await setGradeRequestStatus(studentId, { status: "rejected", answeredAt: serverNow(), answeredBy: "الأدمن" });
+      showToast("اترفض الطلب.", "good");
+    }
+    adminLoad().then(() => adminStudents());
+  } catch (e) { showToast("مشكلة: " + (e.message || e), "bad"); }
+}
+
+export async function adminStudents() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   const teachers = adminCache.teachers || [];
   const all = adminCache.students || [];
   const students = filterAdminStudents(all, adminFilter);
-  const content = T("admin.adminStudents", { adminFilter, all, esc, statusChip, students, teachers, waLink });
+  const acc = myAdminAccess();
+  const canManage = canDo(acc, "students_manage"), canDelete = canDo(acc, "students_delete");
+  let grqs = [];
+  if (canManage) { try { grqs = await listPendingGradeRequests(); } catch (_) {} }
+  adminGradeReqs = grqs;
+  const content = T("admin.adminStudents", { adminFilter, all, canDelete, canManage, esc, grqs, statusChip, students, teachers, waLink });
   adminLayout(content, "students");
-  document.getElementById("st-transfer").onclick = () => { location.hash = "#/admin/transfer"; };
+  const trBtn = document.getElementById("st-transfer");
+  if (trBtn) trBtn.onclick = () => { location.hash = "#/admin/transfer"; };
   document.getElementById("af-t").onchange = (e) => { adminFilter.teacher = e.target.value; adminStudents(); };
   document.getElementById("af-s").onchange = (e) => { adminFilter.status = e.target.value; adminStudents(); };
   document.getElementById("af-q").oninput = (e) => { adminFilter.q = e.target.value.trim(); adminStudents(); };
+  document.querySelectorAll("[data-grq-ok]").forEach((b) => b.onclick = () => adminAnswerGradeReq(b.dataset.grqOk, true));
+  document.querySelectorAll("[data-grq-no]").forEach((b) => b.onclick = () => adminAnswerGradeReq(b.dataset.grqNo, false));
   document.querySelectorAll("[data-sv]").forEach((b) => b.onclick = () => adminShowStudent(b.dataset.sv));
   document.querySelectorAll("[data-se]").forEach((b) => b.onclick = () => adminEditStudent(b.dataset.se));
   document.querySelectorAll("[data-rv-s]").forEach((tr) => tr.onclick = (e) => {
@@ -115,6 +145,7 @@ export function adminStudents() {
 
 /* إيقاف/إلغاء إيقاف طالب من المنصة كلها (الأدمن بس) */
 async function adminSetSuspended(id, suspend) {
+  if (!canDo(myAdminAccess(), "students_manage")) { showToast("مش عندك صلاحية تعديل الطلاب."); return; }
   const s = (adminCache.students || []).find((x) => x.id === id);
   if (!s) return;
   try {
@@ -126,6 +157,7 @@ async function adminSetSuspended(id, suspend) {
 }
 
 function adminEditStudent(id) {
+  if (!canDo(myAdminAccess(), "students_manage")) { showToast("مش عندك صلاحية تعديل الطلاب."); return; }
   const s = (adminCache.students || []).find((x) => x.id === id);
   if (!s) return;
   const linked = !!s.authLinked;
@@ -153,6 +185,7 @@ function adminEditStudent(id) {
 }
 
 async function adminApprove(id) {
+  if (!canDo(myAdminAccess(), "students_manage")) { showToast("مش عندك صلاحية قبول الطلاب."); return; }
   try {
     const s = (adminCache.students || []).find((x) => x.id === id);
     adminLogAction("قبول طالب", "student", id, (s && s.name) || "", "");
@@ -164,6 +197,7 @@ async function adminApprove(id) {
 
 /* حذف نهائي: مودال تأكيد بيوضح إن المحاولات والتقييمات والبيانات كلها هتتمسح */
 function adminDeleteStudent(id) {
+  if (!canDo(myAdminAccess(), "students_delete")) { showToast("مش عندك صلاحية الحذف النهائي للطلاب."); return; }
   const s = (adminCache.students || []).find((x) => x.id === id);
   if (!s) return;
   confirmDeleteStudent(s, async () => {
@@ -176,6 +210,7 @@ function adminDeleteStudent(id) {
 /* صفحة النقل الجماعي للأدمن — أي طلبة */
 export function adminTransferPage() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
+  if (!canDo(myAdminAccess(), "students_manage")) { location.hash = "#/admin/students"; return; }
   renderTransferPage({
     students: adminCache.students || [],
     teachers: adminCache.teachers || [],

@@ -15,7 +15,7 @@ export function validateContact({ phone, groupLink, on }) {
   if (g && (g.length > 200 || !GROUP_RE.test(g))) return { error: "لينك الجروب لازم يبدأ بـ https:// ويكون من واتساب أو تليجرام." };
   return { doc: { phone: np, groupLink: g, on: on === true } };
 }
-export const waLink = (phone, text) => "https://wa.me/" + phone + (text ? "?text=" + encodeURIComponent(text) : "");
+export const waLink = (phone, text) => "https://wa.me/" + String(phone || "").replace(/[^\d]/g, "") + (text ? "?text=" + encodeURIComponent(text) : "");
 export const waMessage = (student, teacher) => "السلام عليكم أستاذ " + (teacher || "") + "، أنا " + (student || "طالب") + " من طلابك على منصة المستر.";
 /** موديل العرض للطالب: بيتأكد من الأنواع لأن المستند جاي من الشبكة. */
 export function contactView(doc) {

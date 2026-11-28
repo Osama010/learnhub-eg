@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { esc } from "../../core/utils.js";
 import { courseCompletion } from "../../domain/progress.js";
 import { sLessonOpen } from "../../domain/reporting.js";
@@ -30,7 +30,7 @@ export function mountReviews(anchor) {
     body.querySelectorAll("[data-open]").forEach((b) => b.onclick = async () => {
       const t = done.find((x) => x.id === b.dataset.open); b.disabled = true;
       try {
-        const mine = await getTeacherReview(reviewId(fbUser.uid, t.id));
+        const mine = await getTeacherReview(reviewId(fbStudentId(), t.id));
         let stars = mine ? mine.stars : 0;
         const holder = document.createElement("div"); holder.innerHTML = formHtml(t, mine, stars);
         b.closest("div").replaceWith(holder);
@@ -40,7 +40,7 @@ export function mountReviews(anchor) {
           const r = validateReview({ stars, text: holder.querySelector("[data-tx]").value });
           if (r.error) return msg(r.error);
           ev.currentTarget.disabled = true;
-          try { await saveTeacherReview(reviewId(fbUser.uid, t.id), reviewDoc({ uid: fbUser.uid, teacherId: t.id, profile: fbProfile, stars: r.stars, text: r.text, now: Date.now() })); msg("وصل تقييمك ✅ هيظهر بعد موافقة الإدارة.", true); }
+          try { await saveTeacherReview(reviewId(fbStudentId(), t.id), reviewDoc({ uid: fbStudentId(), teacherId: t.id, profile: fbProfile, stars: r.stars, text: r.text, now: Date.now() })); msg("وصل تقييمك ✅ هيظهر بعد موافقة الإدارة.", true); }
           catch (e) { ev.currentTarget.disabled = false; msg("معرفتش أحفظ التقييم. تأكد إن المدرس أعلن اكتمال الكورس وجرّب تاني."); }
         };
       } catch (e) { b.disabled = false; msg("معرفتش أفتح التقييم، جرّب تاني."); }

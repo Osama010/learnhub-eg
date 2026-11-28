@@ -22,6 +22,7 @@ export function adminProfile() {
   const content = T("admin.adminProfile", { aboutGet, esc, footerText: aboutState.footerText, isSuper, me, myEmail, statsGet });
   adminLayout(content, "profile");
 
+  if (isSuper) { // النبذة وأرقام الصفحة الرئيسية والجملة السفلية (settings/*) للأدمن الأساسي بس
   /* --- فورم النبذة: تخزين مستقل في settings/about --- */
   let abPhotoData = aboutGet().photo || ""; // الصورة المخصصة الحالية (فاضي = الافتراضية)
   const abMsg = document.getElementById("ab-msg");
@@ -45,7 +46,7 @@ export function adminProfile() {
         const min = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, size, size);
         abPhotoData = c.toDataURL("image/jpeg", 0.82);
-        abPrev.innerHTML = T("admin.adminProfile_2", { abPhotoData });
+        abPrev.innerHTML = T("admin.adminProfile_2", { abPhotoData: esc(abPhotoData) });
         setAbMsg("الصورة جاهزة — دوس «حفظ النبذة» عشان تتخزن.", true);
       };
       img.src = reader.result;
@@ -122,6 +123,7 @@ export function adminProfile() {
     } catch (e) { ftMsg.className = "msg bad"; ftMsg.textContent = "مشكلة: " + (e.message || e); }
     btn.disabled = false;
   };
+  } // isSuper
 
   const pinMsg = document.getElementById("apr-pin-msg");
   const setPinMsg = (t, good) => { pinMsg.className = "msg " + (good ? "good" : "bad"); pinMsg.textContent = t; if (t) showToast(t, good ? "good" : "bad"); };

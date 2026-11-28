@@ -1,7 +1,7 @@
 import { usGet, usSet } from "../../shared/user-state.js";
 import { bindLangSync } from "../../shared/lang-sync.js";
 import { mergeWatched, pendingWatched, trimWatched, watchedKey } from "../../domain/watched.js";
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { closing } from "../../shared/common.js";
@@ -65,7 +65,7 @@ export function sTeacherChip(tid, nameFallback) {
   const t = (studentData.teachers || []).find((x) => x.id === tid) || {};
   const nm = nameFallback || t.name || "";
   const av = t.avatar
-    ? T("student.sTeacherChip", { t })
+    ? T("student.sTeacherChip", { esc, t })
     : "";
   return av + esc(nm);
 }
@@ -93,8 +93,8 @@ export async function studentLoadAll() {
   const [lessons, quizzes, exams, ann, live, attSnap, rateSnap, libSnap] = await Promise.all([
     inQuery("lessons"), inQuery("quizzes"), inQuery("exams"), inQuery("announcements"),
     inQuery("liveClasses").catch(() => []), // الحصص المباشرة: فشلها (قواعد لسه متنشرتش) ميوقفش الصفحة
-    listAttemptsOfStudent(fbUser.uid),
-    listRatingsOfStudent(fbUser.uid),
+    listAttemptsOfStudent(fbStudentId()),
+    listRatingsOfStudent(fbStudentId()),
     listLibraryNewestFirst(),
   ]);
   studentData = {
@@ -126,14 +126,14 @@ export function sSecStateSet(k, open) {
    وبتغذي شريط التقدم والتذكير الذكي في صفحة دروسي */
 export function sWatchedSet() {
   let local = [];
-  try { local = JSON.parse(localStorage.getItem(watchedKey(fbUser && fbUser.uid)) || "[]"); } catch (_) {}
+  try { local = JSON.parse(localStorage.getItem(watchedKey(fbUser && fbStudentId())) || "[]"); } catch (_) {}
   return mergeWatched({ local, profile: fbProfile && fbProfile.watchedLessons, backup: usGet("watched", []) });
 }
 export function sIsWatched(lid) { return sWatchedSet().has(lid); }
 export function sMarkWatched(lid) {
   try {
     const w = [...sWatchedSet(), lid];
-    localStorage.setItem(watchedKey(fbUser && fbUser.uid), JSON.stringify(trimWatched(w)));
+    localStorage.setItem(watchedKey(fbUser && fbStudentId()), JSON.stringify(trimWatched(w)));
   } catch (_) {}
   sSaveWatched([lid]);
 }
@@ -144,7 +144,7 @@ function sSaveWatched(ids) {
     const upd = {};
     ids.forEach((id) => { if (id) upd["watchedLessons." + id] = true; });
     if (!Object.keys(upd).length) return;
-    markStudentActiveDay(fbUser.uid, upd).then(() => {
+    markStudentActiveDay(fbStudentId(), upd).then(() => {
       const cur = fbProfile.watchedLessons || (fbProfile.watchedLessons = {});
       ids.forEach((id) => { cur[id] = true; });
     }).catch((e) => {
@@ -158,7 +158,7 @@ function sSaveWatched(ids) {
 function sSyncWatched() {
   try {
     let local = [];
-    try { local = JSON.parse(localStorage.getItem(watchedKey(fbUser && fbUser.uid)) || "[]"); } catch (_) {}
+    try { local = JSON.parse(localStorage.getItem(watchedKey(fbUser && fbStudentId())) || "[]"); } catch (_) {}
     sSaveWatched(pendingWatched({ local, profile: fbProfile && fbProfile.watchedLessons, backup: usGet("watched", []) }));
   } catch (_) {}
 }
@@ -191,7 +191,7 @@ export async function sRate(lessonId, stars) {
   const l = (studentData.lessons || []).find((x) => x.id === lessonId);
   if (!l) return;
   try {
-    await saveRating(fbUser.uid, lessonId, newRating({ lessonId, lesson: l, studentId: fbUser.uid, stars, now: serverNow() }));
+    await saveRating(fbStudentId(), lessonId, newRating({ lessonId, lesson: l, studentId: fbStudentId(), stars, now: serverNow() }));
     showToast("شكراً! تقييمك اتسجل.", "good");
     renderStudentLesson(lessonId);
   } catch (e) { showToast("مشكلة في حفظ التقييم، جرّب تاني.", "bad"); }

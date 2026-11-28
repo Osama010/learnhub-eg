@@ -36,6 +36,21 @@ export async function createManagedAuthUser(email) {
     if (secondary) try { await secondary.delete(); } catch (_) {}
   }
 }
+
+/** حساب Auth لطالب بباسورد مؤقت اختاره النظام وبيشوفه المدرس: زي createManagedAuthUser بس من غير إيميل اختيار باسورد.
+    بيستخدم لحسابات الدخول بالموبايل (الإيميل الصناعي). بيرجّع uid بس. */
+export async function createManagedAuthUserWithPassword(email, password) {
+  let secondary = null;
+  try {
+    secondary = firebase.initializeApp(FIREBASE_CONFIG, "tmgr" + Date.now() + "_" + Math.floor(Math.random() * 1e6));
+    const sa = secondary.auth();
+    const cred = await sa.createUserWithEmailAndPassword(email, password);
+    await sa.signOut();
+    return { uid: cred.user.uid };
+  } finally {
+    if (secondary) try { await secondary.delete(); } catch (_) {}
+  }
+}
 export async function createAuthUserSecondary(email, pass) {
   let secondary = null;
   try {

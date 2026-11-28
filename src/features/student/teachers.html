@@ -7,6 +7,35 @@
 <span class="chip red">اترفض</span> <button type="button" class="btn sm ghost" data-tcancel="${esc(r.id)}">حذف الطلب</button>
 <!-- @@ student.row_4 | act,esc,t -->
 <div class="btnrow u-justspacebetween-bord1pxsolidvarline-p8px0"><span><b>${esc(t.name)}</b>${t.subject ? ` <span class="muted u-fs125px">— ${esc(t.subject)}</span>` : ""}</span><span>${act}</span></div>
+<!-- @@ student.gradeReqCard | GRADES,esc,grq,s -->
+<div class="card">
+      <h2 class="u-fs18px-mt0">الصف الدراسي</h2>
+      <div class="u-mt8px"><span class="chip gray">${esc(s.grade || "—")}</span></div>
+      ${grq && grq.status === "pending" ? `
+      <div class="card card-sub u-mt10px">
+        <b class="u-fs14px">⏳ طلبك تحت المراجعة: من ${esc(grq.fromGrade)} إلى ${esc(grq.toGrade)}</b>
+        <p class="muted u-fs125px-m6px00">هيوصلك الرد هنا أول ما المدرس أو الأدمن يرد.</p>
+      </div>` : ""}
+      ${grq && grq.status === "rejected" ? `
+      <div class="card card-sub u-mt10px">
+        <b class="u-fs14px">❌ طلبك اترفض: من ${esc(grq.fromGrade)} إلى ${esc(grq.toGrade)}</b>
+        <p class="muted u-fs125px-m6px00">لو في خطأ كلّم مدرسك، أو ابعت طلب جديد.</p>
+        <div class="btnrow u-mt8px"><button type="button" class="btn sm ghost" id="gr-dismiss">حذف الطلب</button></div>
+      </div>` : ""}
+      <div class="btnrow u-mt10px"><button type="button" class="btn sm" id="gr-open">طلب تغيير الصف</button></div>
+      <p class="muted u-fs125px-m6px00">تغيير الصف بيتم بطلب، والمدرس أو الأدمن بيوافق عليه. مينفعش يبقى عندك أكتر من طلب مفتوح.</p>
+      <p class="msg" id="gr-msg"></p>
+    </div>
+<!-- @@ student.gradeReqDialog | GRADES,esc,s -->
+<h3>طلب تغيير الصف</h3>
+    <p class="muted u-fs13px-mt0">صفك الحالي: <b>${esc(s.grade || "—")}</b></p>
+    <label class="flabel">الصف الجديد</label>
+    <select id="gr-to" class="inp">${GRADES.filter((g) => g !== s.grade).map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select>
+    <label class="flabel u-mt10px">سبب التغيير (اختياري)</label>
+    <textarea id="gr-reason" class="inp" rows="2" placeholder="مثال: اتنقلت لمدرسة تانية" style="resize:vertical;"></textarea>
+    <div class="btnrow u-mt14px"><button type="button" class="btn" id="gr-send">إرسال الطلب</button><button type="button" class="btn ghost" id="gr-cancel">إلغاء</button></div>
+    <p class="muted u-fs125px-m10px02px0">الطلب بيروح لمدرسك، وهو بيوافق أو يرفض.</p>
+    <p class="msg" id="gr-dmsg"></p>
 <!-- @@ student.studentTeachersCardHtml | esc,mineList,others,row -->
 <div class="card" id="sp-teachers">
     <h2 class="u-fs18px-mt0">👩‍🏫 مدرسيني</h2>
@@ -22,7 +51,7 @@
 <p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
 <!-- @@ student.row_5 | esc,lbl,ltr,val -->
 <div class="btnrow u-justspacebetween-bord1pxsolidvarline-padd8px"><span class="muted">${lbl}</span><b ${ltr ? 'class="ltr"' : ""}>${esc(val)}</b></div>
-<!-- @@ student.renderStudentProfile_3 | atts,avg,best,closing,esc,fbUser,row,s,sAvatarHtml,sLevelCardHtml,studentTabs,studentTeachersCardHtml,trq -->
+<!-- @@ student.renderStudentProfile_3 | atts,avg,best,closing,esc,fbUser,gradeReqCardHtml,grq,row,s,sAvatarHtml,sLevelCardHtml,studentTabs,studentTeachersCardHtml,trq -->
 
     <div class="hdr">
       <h1 style="display:flex; align-items:center; gap:10px;">${sAvatarHtml(44)} حسابي</h1>
@@ -57,6 +86,7 @@
       </div>
       <p class="muted u-fs125px-mt12px">الاسم والصف ورقم ولي الأمر بيتحدثوا من مدرسك أو الأدمن — لو في حاجة غلط كلّم مدرسك.</p>
     </div>
+    ${gradeReqCardHtml}
     ${studentTeachersCardHtml(trq)}
     <div class="card">
       <h2 class="u-fs18px-mt0">🔒 الباسورد</h2>

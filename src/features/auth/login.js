@@ -12,6 +12,7 @@ import { showToast } from "../../shared/toast.js";
 import { LOGO_FULL_SVG } from "../../shared/topbar.js";
 import { getLookup } from "../../main/data.js";
 import { LOGIN_MSG, LOGIN_ROLES, roleMismatchMessage } from "./login.presenter.js";
+import { isPhoneAuthEmail } from "../../domain/student.js";
 import { useCases } from "../../main/compose.js";
 import { getAdmin } from "../../main/data.js";
 import { sendPasswordReset, signInWithPassword, signInWithGoogle, signOutUser } from "../../main/data.js";
@@ -73,6 +74,7 @@ function renderLoginForm() {
   if (loginRole === "student") {
     el.innerHTML = T("auth.renderLoginForm");
     document.getElementById("li-btn").onclick = () => doLogin("student");
+    document.getElementById("li-forgot").onclick = doStudentForgot;
   } else if (loginRole === "teacher") {
     el.innerHTML = T("auth.renderLoginForm_2");
     document.getElementById("li-btn").onclick = () => doLogin("teacher");
@@ -81,6 +83,15 @@ function renderLoginForm() {
     el.innerHTML = T("auth.renderLoginForm_3");
     document.getElementById("li-google").onclick = () => doGoogleLogin("admin");
   }
+}
+
+/* نسيت الباسورد للطالب: لو داخل برقم موبايل يبقى المدرس هو اللي بيولّد باسورد مؤقت جديد،
+   ولو طالب قديم بإيميل نبعتله إيميل إعادة الضبط العادي. */
+async function doStudentForgot() {
+  const raw = document.getElementById("li-email").value.trim();
+  if (!raw) return loginMsg(LOGIN_MSG.needEmailForReset);
+  if (!raw.includes("@")) return loginMsg("كلّم مدرسك على واتساب وهو هيولّدلك باسورد مؤقت جديد من صفحة طلابه.", true);
+  return doAdminForgot();
 }
 
 async function doAdminForgot() {
@@ -106,20 +117,32 @@ export const clearLookupPinAfterLink = (email) => useCases.clearLookupPin(email)
 const tryRelinkStudent = (email, user) => useCases.relinkStudent(email, user);
 
 async function doLogin(expectedRole) {
-  const email = document.getElementById("li-email").value.trim();
+  let email = document.getElementById("li-email").value.trim();
   const pass = document.getElementById("li-pass").value;
   if (!email || !pass) return loginMsg(LOGIN_MSG.needCredentials);
   loginMsg("");
+  // الطالب بيدخل برقم موبايله أو بإيميله: الرقم بيتحلّ لإيميل الدخول الصناعي من الفهرس العام (مع لاحقة التدوير لو فيه)
+  if (expectedRole === "student") {
+    try { email = await useCases.resolveStudentLoginEmail(email); }
+    catch (e) { return loginMsg(e.message || LOGIN_MSG.needCredentials); }
+  }
   try {
     const cred = await signInWithPassword(email, pass);
     await resolveRole(cred.user);
     // طالب بحساب Auth موجود لكن ملفه مش بنفس الـ uid (حساب قديم أو أول دخول اتقطع في النص):
     // نحاول نربط ملفه بحسابه تلقائياً من الفهرس العام، قبل ما نقول إنه "مش طالب"
     let relinkStage = "";
-    if (expectedRole === "student" && fbRole === "unknown") {
+    if (expectedRole === "student" && fbRole === "unknown" && !isPhoneAuthEmail(email)) {
       const rel = await tryRelinkStudent(email, cred.user);
       if (rel.ok) await resolveRole(cred.user);
-      else relinkStage = rel.stage || "R?";
+      else {
+        relinkStage = rel.stage || "R?";
+        // حساب اتعمل من أول دخول لكن الإيميل لسه مش متفعّل: القواعد مش بتنقل الملف قبل التفعيل
+        if (!cred.user.emailVerified) {
+          await signOutUser();
+          return loginMsg("لازم تفعّل إيميلك الأول: دوس لينك التفعيل اللي اتبعتلك وبعدين سجّل دخولك. (لو اللينك ضاع، اطلب إعادة ضبط الباسورد — وهي كمان بتفعّل الإيميل.)");
+        }
+      }
     }
     if (fbRole !== expectedRole) {
       const blockedSt = fbRole === "blocked" && fbProfile ? fbProfile.status : "";
@@ -128,11 +151,11 @@ async function doLogin(expectedRole) {
     }
     // دخول طالب ناجح: لو فهرسه لسه شايل الرقم السري (حسابات اتربطت قبل التنضيف)
     // ننضّفه دلوقتي، عشان أي باسورد غلط بعد كده ما يرجّعوش لشاشة التسجيل
-    if (expectedRole === "student") await clearLookupPinAfterLink(email);
+    if (expectedRole === "student" && !isPhoneAuthEmail(email)) await clearLookupPinAfterLink(email);
     route();
   } catch (e) {
     // طالب جديد بعد القبول؟ لو لسه معملش باسورد، نوديه يختاره بالرقم السري
-    if (expectedRole === "student") {
+    if (expectedRole === "student" && !isPhoneAuthEmail(email)) {
       try {
         const lk = await getLookup(email.toLowerCase());
         if (lk && lk.status === "approved" && lk.pinHash) {

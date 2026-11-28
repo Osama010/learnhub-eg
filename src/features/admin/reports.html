@@ -43,9 +43,9 @@
         <option value="core" ${reportState.kind === "core" ? "selected" : ""}>أساسية بس</option>
         <option value="extra" ${reportState.kind === "extra" ? "selected" : ""}>إضافية بس</option></select>
       
-<!-- @@ admin.adminReports_6 | esc,filtersHtml,rep,typeBtn -->
+<!-- @@ admin.adminReports_6 | esc,filtersHtml,isOwner,rep,typeBtn -->
 
-    <div class="tabs">${typeBtn("students", "تقرير الطلاب")}${typeBtn("teachers", "تقرير المدرسين")}${typeBtn("payments", "تقرير المدفوعات")}${typeBtn("subjects", "تقرير المواد")}</div>
+    <div class="tabs">${typeBtn("students", "تقرير الطلاب")}${typeBtn("teachers", "تقرير المدرسين")}${isOwner ? typeBtn("payments", "تقرير المدفوعات") : ""}${typeBtn("subjects", "تقرير المواد")}</div>
     <div class="card">
       <h2 class="u-fs18px-mt0">${rep.title} (${rep.rows.length})</h2>
       <div class="filterrow">${filtersHtml}</div>

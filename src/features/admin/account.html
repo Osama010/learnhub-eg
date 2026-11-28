@@ -7,7 +7,7 @@
       <div class="muted ltr">${esc(myEmail)}</div>
       <div class="u-mt8px">${isSuper ? '<span class="chip green">الأدمن الأساسي</span>' : '<span class="chip">مشرف</span>'}</div>
     </div>
-    <div class="card">
+    ${isSuper ? `<div class="card">
       <h2 class="u-fs18px-mt0">👤 نبذة عن المهندس</h2>
       <p class="muted u-fs13px">المحتوى ده بيظهر في تاب «نبذة عن المهندس» وفي الكارت الصغير آخر الصفحات (طالب / مدرس / أدمن). اكتب [النص](الرابط) جوه النبذة عشان يتحوّل للينك، وكل سطر جديد في النبذة الطويلة بيبقى فقرة.</p>
       <div class="fgrid">
@@ -31,7 +31,7 @@
       <label class="flabel">لينكدإن (اختياري)</label><input id="ab-li" class="inp ltr" value="${esc(aboutGet().linkedin)}">
       <label class="flabel">الصورة الشخصية (اختياري — لو فاضية بتظهر الصورة الافتراضية)</label>
       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-        <div id="ab-photo-prev">${aboutGet().photo ? `<img src="${aboutGet().photo}" alt="" class="u-w72px-h72px-bord50pc-objecover-b3pxsolidf59e0b">` : `<span class="muted u-fs13px">الصورة الافتراضية</span>`}</div>
+        <div id="ab-photo-prev">${aboutGet().photo ? `<img src="${esc(aboutGet().photo)}" alt="" class="u-w72px-h72px-bord50pc-objecover-b3pxsolidf59e0b">` : `<span class="muted u-fs13px">الصورة الافتراضية</span>`}</div>
         <input id="ab-photo" type="file" accept="image/*" class="inp" style="max-width:260px;">
         ${aboutGet().photo ? `<button type="button" class="btn ghost sm" id="ab-photodel">إزالة الصورة المخصصة</button>` : ""}
       </div>
@@ -58,7 +58,7 @@
       <p class="muted u-fs12px-mt4px">معاينة شكل الجملة زي ما بتظهر في أسفل الصفحة.</p>
       <div class="btnrow u-mt10px"><button type="button" class="btn" id="ft-save">حفظ جملة الأسفل</button></div>
       <p class="msg" id="ft-msg"></p>
-    </div>
+    </div>` : ""}
     <div class="card">
       <h2 class="u-fs18px-mt0">🔐 رقم الأدمن السري (PIN)</h2>
       <p class="muted u-fs13px">الرقم اللي اللوحة بتطلبه كل مرة دخول. بيتحفظ مشفّر ومحدش يقدر يقرأه.</p>

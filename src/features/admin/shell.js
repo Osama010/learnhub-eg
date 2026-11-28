@@ -1,4 +1,4 @@
-import { fbProfile, fbUser } from "../../core/session.js";
+import { fbProfile, fbUser, signOut } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { aboutTeaserHtml, bindAboutTeaser, loadAboutSettings, loadFooterSettings } from "../about/about.js";
@@ -15,13 +15,14 @@ import { adminPinOk, renderAdminPinGate } from "../auth/admin-pin.js";
 import { closing } from "../../shared/common.js";
 import { bindLangSync } from "../../shared/lang-sync.js";
 import { bindPlatNav, platNavHtml } from "../../shared/theme.js";
-import { bailIfSignedOut } from "../../shared/toast.js";
+import { bailIfSignedOut, showToast } from "../../shared/toast.js";
 import { addAdminLog, listSubjects, listAdmins, listLibraryNewestFirst, listPayments, listAdminLog, getBroadcast, setAdmin } from "../../main/data.js";
 import { listTeachersNewestFirst, listTeachersPublic, batchSetTeacherPublic, batchUpdateTeacherPublic } from "../../main/data.js";
 import { listAllStudentsNewestFirst, listTeacherSignups } from "../../main/data.js";
 import { newBatch } from "../../main/data.js";
 import { SUB_TYPES } from "../../domain/subscription.js";
 import { serverNow } from "../../main/data.js";
+import { ADMIN_TAB_PERM, adminTabsFor, canDo, levelLabel, resolveAdminAccess } from "../../domain/permissions.js";
 import { adminTabOf, buildLogEntry, buildPaymentDoc, planPublicSync, sortSubjectsByStage } from "./shell.presenter.js";
 
 /* ---------- لوحة الأدمن ----------
@@ -48,34 +49,43 @@ export function makePayment(t, subData, note) {
   return data;
 }
 
+/* صلاحيات المشرف الحالي من قايمة المشرفين المحمّلة (الأدمن الأساسي = كل شيء) */
+export function myAdminAccess() {
+  const email = ((fbUser && fbUser.email) || "").toLowerCase();
+  const doc = (adminCache.admins || []).find((a) => a.id === email) || null;
+  return resolveAdminAccess({ email, doc, ownerEmail: typeof ADMIN_EMAIL === "string" ? ADMIN_EMAIL : "" });
+}
+
 export async function adminLoad() {
-  const [t, s, sub, adm, lib, pay, lg, bc] = await Promise.all([
+  // أول خطوة: قايمة المشرفين — منها نعرف صلاحيات المشرف الحالي قبل تحميل الباقي،
+  // عشان منقراش مجموعة القواعد بتمنعها عنه فيضرب التحميل كله
+  adminCache.admins = await listAdmins();
+  const acc = myAdminAccess();
+  const [t, s, sub, lib, bc] = await Promise.all([
     listTeachersNewestFirst(),
     listAllStudentsNewestFirst(),
     listSubjects(),
-    listAdmins(),
     listLibraryNewestFirst(),
-    listPayments(),
-    listAdminLog(),
     getBroadcast(),
   ]);
-  // طلبات المدرسين الجداد: قراءة منفصلة، لو القواعد لسه متنشرتش اللوحة كلها تفضل شغالة
-  try {
-    adminCache.signups = (await listTeacherSignups()).filter((g) => g.status === "pending");
-    adminCache.signupsError = "";
-  } catch (e) { adminCache.signups = []; adminCache.signupsError = (e && (e.code || e.message)) || "خطأ"; console.warn("تعذر تحميل طلبات المدرسين", e); }
-  adminCache.payments = pay;
-  adminCache.log = lg;
+  // المدفوعات للأدمن الأساسي بس، والسجل للي عنده صلاحية عرضه
+  adminCache.payments = acc.isOwner ? await listPayments().catch(() => []) : [];
+  adminCache.log = canDo(acc, "log_view") ? await listAdminLog().catch(() => []) : [];
   adminCache.broadcast = bc;
+  // طلبات المدرسين الجداد: لصاحب صلاحية إدارة المدرسين بس
+  if (canDo(acc, "teachers_manage")) {
+    try {
+      adminCache.signups = (await listTeacherSignups()).filter((g) => g.status === "pending");
+      adminCache.signupsError = "";
+    } catch (e) { adminCache.signups = []; adminCache.signupsError = (e && (e.code || e.message)) || "خطأ"; console.warn("تعذر تحميل طلبات المدرسين", e); }
+  } else { adminCache.signups = []; adminCache.signupsError = ""; }
   await Promise.all([loadAboutSettings(), loadFooterSettings()]); // النبذة وجملة الأسفل
   adminCache.teachers = t;
   adminCache.students = s;
   adminCache.subjects = sortSubjectsByStage(sub);
-  adminCache.admins = adm;
   adminCache.library = lib;
-  // مزامنة النسخة العامة من بيانات المدرسين: الإيميل (لتحذير "مش مسجل" في صفحة الدخول)
-  // والصورة (بتظهر لطلاب المدرس) — تعبئة تلقائية للمدرسين الموجودين من قبل الميزة
-  try {
+  // مزامنة النسخة العامة من بيانات المدرسين: كتابة في teachersPublic، فبتتعمل لصاحب صلاحية إدارة المدرسين بس
+  if (canDo(acc, "teachers_manage")) try {
     const pubs = await listTeachersPublic();
     const plan = planPublicSync(adminCache.teachers, pubs);
     const batch = newBatch();
@@ -85,7 +95,7 @@ export async function adminLoad() {
   } catch (e) { console.warn("مزامنة النسخة العامة للمدرسين فشلت", e); }
   // أول تشغيل: سجّل الأدمن الأساسي في المجموعة لو مش موجود
   if (fbUser && fbUser.email === ADMIN_EMAIL && !adminCache.admins.some((a) => a.id === ADMIN_EMAIL)) {
-    const doc = { email: ADMIN_EMAIL, name: "الأدمن الأساسي", addedAt: serverNow(), addedBy: "النظام" };
+    const doc = { email: ADMIN_EMAIL, name: "الأدمن الأساسي", level: "owner", addedAt: serverNow(), addedBy: "النظام" };
     await setAdmin(ADMIN_EMAIL, doc);
     adminCache.admins.unshift({ id: ADMIN_EMAIL, ...doc, addedAt: null });
   }
@@ -94,8 +104,11 @@ export async function adminLoad() {
 export function adminLayout(content, tab) {
   const myEmail = ((fbUser && fbUser.email) || "").toLowerCase();
   const me = (adminCache.admins || []).find((a) => a.id === myEmail);
+  const acc = myAdminAccess();
   const myName = (me && me.name) || (myEmail === ADMIN_EMAIL ? "الأدمن الأساسي" : "مشرف");
-  app.innerHTML = T("admin.adminLayout", { aboutTeaserHtml, closing, content, myName, platNavHtml, tab });
+  const myLevel = levelLabel(acc.level);
+  const tabsHtml = adminTabsFor(acc).map((t) => `<button type="button" class="tab ${tab === t.id ? "active" : ""}" data-g="${t.hash}">${t.label}</button>`).join("");
+  app.innerHTML = T("admin.adminLayout", { aboutTeaserHtml, closing, content, myLevel, myName, platNavHtml, tab, tabsHtml });
   document.querySelectorAll(".tab[data-g]").forEach((b) => b.onclick = () => location.hash = b.dataset.g);
   bindPlatNav();
   bindLangSync();
@@ -109,12 +122,27 @@ export async function renderAdmin(h) {
   if (!adminPinOk()) return renderAdminPinGate(h);
   app.innerHTML = T("admin.renderAdmin");
   try { await adminLoad(); }
-  catch (e) { app.innerHTML = T("admin.renderAdmin_2", { e, esc }); return; }
+  catch (e) {
+    // صلاحيات اتسحبت وهو فاتح (مثلاً الأدمن الأساسي أوقفه): خروج عشان يتحدد دوره من الأول
+    if (e && String(e.code || "").includes("permission")) { signOut(); return; }
+    app.innerHTML = T("admin.renderAdmin_2", { e, esc }); return;
+  }
+  const acc = myAdminAccess();
+  // مشرف اتوقف وهو فاتح: القايمة اترفضت أو حالته اتغيرت — نطلّعه برسالة واضحة
+  if (!acc.isOwner && !acc.active) { location.hash = "#/admin"; signOut(); return; }
+  // حارس التابات: تاب مش في صلاحية المشرف يرجعه لنظرة عامة برسالة
   if (h.startsWith("#/admin/teacher-content/")) {
+    if (!canDo(acc, "content_review")) { showToast("مراجعة محتوى المدرسين مش في صلاحياتك.", "bad"); location.hash = "#/admin/teachers"; return; }
     const tid = decodeURIComponent(h.slice("#/admin/teacher-content/".length));
     return renderAdminTeacherContent(tid);
   }
   const tab = adminTabOf(h);
+  const need = ADMIN_TAB_PERM[tab];
+  if (need && !canDo(acc, need)) {
+    if (tab !== "analytics") showToast("الصفحة دي مش في صلاحياتك.", "bad"); // التحليل هو الصفحة الافتراضية: تحويل هادي
+    location.hash = "#/admin";
+    return;
+  }
   if (tab === "profile") return adminProfile();
   if (tab === "transfer") return adminTransferPage();
   if (tab === "teachers") return adminTeachers();

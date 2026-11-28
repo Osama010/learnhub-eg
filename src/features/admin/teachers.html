@@ -5,8 +5,8 @@
     ${rows.map((r) => `<div class="drow"><span class="dl">${r[0]}</span><span class="dv">${r[1]}</span></div>`).join("")}
     <div class="btnrow u-justcenter-mt14px"><button type="button" class="btn ghost" id="ov-close">إغلاق</button></div>
   </div>
-<!-- @@ admin.adminShowTeacher | t -->
-<img src="${t.photoData}" alt="" class="u-w64px-h64px-bord50pc-objecover">
+<!-- @@ admin.adminShowTeacher | esc,t -->
+<img src="${esc(t.photoData)}" alt="" class="u-w64px-h64px-bord50pc-objecover">
 <!-- @@ admin.adminShowTeacher_2 | esc,t -->
 <span class="ltr">${esc(t.email || "—")}</span>
 <!-- @@ admin.adminShowTeacher_3 | esc,t -->
@@ -39,9 +39,9 @@
 <span class="ltr">${esc(s.parentPhone)}</span> <a class="btn sm green" target="_blank" href="${waLink(s.parentPhone, "أهلاً بحضرتك، معاك الأدمن من منصة الدروس بخصوص " + s.name + ".")}">واتساب</a>
 <!-- @@ admin.adminTeachers | editing,esc,s -->
 <option value="${esc(s.name)}" ${editing && (editing.subject || "") === s.name ? "selected" : ""}>${esc(s.name)} — ال${esc(s.stage)}ة</option>
-<!-- @@ admin.adminTeachers_2 | STAGES,SUB_TYPES,editing,esc,students,subChip,subDateStr,subEndDefault,subEndOf,subFmtDate,subInfo,subjectOptions,subjects,teacherStagesText,teachers -->
+<!-- @@ admin.adminTeachers_2 | STAGES,SUB_TYPES,canManage,canReview,editing,esc,isOwner,students,subChip,subDateStr,subEndDefault,subEndOf,subFmtDate,subInfo,subjectOptions,subjects,teacherStagesText,teachers -->
 
-    <div class="card">
+    ${canManage ? `<div class="card">
       <h2 class="u-fs18px-mt0">${editing ? "تعديل بيانات: " + esc(editing.name) : "إضافة مدرس جديد"}</h2>
       <div class="grid2">
         <div><label class="flabel">اسم المدرس</label><input id="ta-name" type="text" class="inp" placeholder="اسم المدرس" value="${editing ? esc(editing.name) : ""}"></div>
@@ -69,20 +69,21 @@
         return `<div style="border-top:1px dashed var(--border); padding-top:14px; margin-top:4px;">
         <label class="flabel">اشتراك المدرس (الاشتراك على المدرس كله مش على كل طالب)</label>
         <div class="grid2">
-          <div><label class="flabel u-fs125px">نوع الاشتراك</label><select id="ta-subtype" class="inp">
+          <div><label class="flabel u-fs125px">نوع الاشتراك</label><select id="ta-subtype" class="inp" ${isOwner ? "" : "disabled"}>
             ${Object.keys(SUB_TYPES).map((k) => `<option value="${k}" ${curType === k ? "selected" : ""}>${SUB_TYPES[k]}</option>`).join("")}
           </select></div>
-          <div><label class="flabel u-fs125px">مبلغ الاشتراك (ج)</label><input id="ta-subamount" type="number" min="0" step="1" class="inp ltr" value="${editing && editing.subAmount ? Number(editing.subAmount) : ""}" placeholder="0"></div>
-          <div><label class="flabel u-fs125px">بداية الاشتراك</label><input id="ta-substart" type="date" class="inp ltr" value="${curType === "free" ? "" : curStart}"></div>
-          <div><label class="flabel u-fs125px">نهاية الاشتراك</label><input id="ta-subend" type="date" class="inp ltr" value="${curType === "free" ? "" : curEnd}"></div>
+          <div><label class="flabel u-fs125px">مبلغ الاشتراك (ج)</label><input id="ta-subamount" type="number" ${isOwner ? "" : "disabled"} min="0" step="1" class="inp ltr" value="${editing && editing.subAmount ? Number(editing.subAmount) : ""}" placeholder="0"></div>
+          <div><label class="flabel u-fs125px">بداية الاشتراك</label><input id="ta-substart" type="date" ${isOwner ? "" : "disabled"} class="inp ltr" value="${curType === "free" ? "" : curStart}"></div>
+          <div><label class="flabel u-fs125px">نهاية الاشتراك</label><input id="ta-subend" type="date" ${isOwner ? "" : "disabled"} class="inp ltr" value="${curType === "free" ? "" : curEnd}"></div>
         </div>
+        ${isOwner ? "" : `<p class="muted" style="font-size:12.5px; margin:6px 2px 0;">🔒 الاشتراكات والمدفوعات بيتحكم فيها الأدمن الأساسي بس.</p>`}
         <p class="muted" style="font-size:12.5px; margin:6px 2px 0;">المدرس المجاني مفيش عليه انتهاء. لو الاشتراك انتهى بيتوقف حساب المدرس ومحتواه بيختفي عن طلابه لحد التجديد. تاريخ النهاية بيتحسب تلقائي من النوع والبداية وتقدر تعدّله.</p>
       </div>`;
       })()}
       <div>
         <label class="flabel">صورة المدرس (اختياري — بتتصغّر وتتحفظ مع بياناته)</label>
         <input id="ta-photo" type="file" accept="image/*" class="inp">
-        <div id="ta-photo-prev" class="u-mt8px">${editing && editing.photoData ? `<img src="${editing.photoData}" alt="" class="u-w64px-h64px-bord50pc-objecover">` : ""}</div>
+        <div id="ta-photo-prev" class="u-mt8px">${editing && editing.photoData ? `<img src="${esc(editing.photoData)}" alt="" class="u-w64px-h64px-bord50pc-objecover">` : ""}</div>
       </div>
       ${editing ? "" : `<div style="background:#f0fdfa; border:1px solid #99f6e4; color:#0f766e; border-radius:12px; padding:10px 14px; font-size:13.5px; font-weight:700;">بعد الإضافة هيوصل للمدرس لينك تفعيل على إيميله — لازم يدوس عليه قبل أول دخول</div>`}
       <div class="btnrow">
@@ -93,7 +94,7 @@
       <p class="muted u-fs13px">${editing
         ? "ملحوظة: تغيير الإيميل هنا بيعدّل السجل بس. الدخول هيفضل بالإيميل الأصلي، ولو عايز تغيّر إيميل الدخول نفسه احذف المدرس وضيفه بالإيميل الجديد."
         : "المدرس هيدخل بإيميله والباسورد المؤقت، ويقدر يغيّره من لوحته."}</p>
-    </div>
+    </div>` : ""}
     <div class="card">
       <h2 class="u-fs18px-mt0">المدرسين (${teachers.length})</h2>
       <table class="ttable resp">
@@ -102,17 +103,17 @@
           ${teachers.length ? teachers.map((t) => {
             const mine = students.filter((s) => (s.teacherIds || []).includes(t.id)).length;
             return `<tr data-rv-t="${t.id}" class="u-curpointer" title="اضغط لعرض البيانات كاملة">
-              <td data-h="الاسم">${t.photoData ? `<img src="${t.photoData}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-left:8px;">` : ""}${esc(t.name)}</td><td data-h="المادة">${esc(t.subject || "—")}</td><td data-h="المراحل">${esc(teacherStagesText(t))}</td><td class="ltr" data-h="الإيميل">${esc(t.email)}</td><td data-h="طلابه">${mine}</td>
+              <td data-h="الاسم">${t.photoData ? `<img src="${esc(t.photoData)}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-left:8px;">` : ""}${esc(t.name)}</td><td data-h="المادة">${esc(t.subject || "—")}</td><td data-h="المراحل">${esc(teacherStagesText(t))}</td><td class="ltr" data-h="الإيميل">${esc(t.email)}</td><td data-h="طلابه">${mine}</td>
               <td data-h="الحالة">${t.active === false ? '<span class="chip red">موقوف</span>' : '<span class="chip green">نشط</span>'}</td>
               <td data-h="الاشتراك">${subChip(subInfo(t))}${subInfo(t).end ? `<div class="muted" style="font-size:12px; margin-top:3px;">${subInfo(t).label} · لحد <span class="ltr">${subFmtDate(subInfo(t).end)}</span></div>` : ""}</td>
               <td>
                 <div class="btnrow">
-                  <button type="button" class="btn sm" data-tc="${t.id}">👁️ عرض المحتوى</button>
+                  ${canReview ? `<button type="button" class="btn sm" data-tc="${t.id}">👁️ عرض المحتوى</button>` : ""}
                   <button type="button" class="btn sm ghost" data-tv="${t.id}">عرض</button>
-                  <button type="button" class="btn sm ghost" data-te="${t.id}">تعديل</button>
+                  ${canManage ? `<button type="button" class="btn sm ghost" data-te="${t.id}">تعديل</button>
                   <button type="button" class="btn sm ghost" data-tr="${t.id}">إعادة ضبط الباسورد</button>
-                  <button type="button" class="btn sm ${t.active === false ? "" : "ghost"}" data-tg="${t.id}">${t.active === false ? "▶️ إلغاء الإيقاف" : "⛔ إيقاف مؤقت"}</button>
-                  <button type="button" class="btn sm red" data-td="${t.id}">حذف نهائي</button>
+                  <button type="button" class="btn sm ${t.active === false ? "" : "ghost"}" data-tg="${t.id}">${t.active === false ? "▶️ إلغاء الإيقاف" : "⛔ إيقاف مؤقت"}</button>` : ""}
+                  ${isOwner ? `<button type="button" class="btn sm red" data-td="${t.id}">حذف نهائي</button>` : ""}
                 </div>
               </td>
             </tr>`;
