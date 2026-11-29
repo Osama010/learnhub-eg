@@ -10,11 +10,12 @@ import { renderExamFormPage, renderLessonFormPage, renderQuizFormPage } from "./
 import { quizResultsHtml, teacherDeleteLesson, teacherDeleteQuiz, teacherTogglePin } from "./lesson-preview.js";
 import { loadLessonMedia } from "../../shared/lesson-media.js";
 import { bindTermTabs, termCurrent, termRoChip, termTabsHtml, termWritable } from "../../shared/terms.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
-import { gradesOfStage } from "../../domain/student.js";
+import { bailIfSignedOut, pickDialog, showToast } from "../../shared/toast.js";
+import { GRADES, gradesOfStage, stageOfGrade } from "../../domain/student.js";
 import { fmtTs } from "../../domain/format.js";
 import { attemptPct, examStatus } from "../../domain/quiz.js";
 import { lessonHasPdf, lessonHasVideo } from "../../domain/media.js";
+import { saveQuiz } from "../../main/data.js";
 import { termName, termOf } from "../../domain/term.js";
 import { attemptsOfQuiz } from "../../domain/progress.js";
 import { STAGE_ICONS, STAGE_NAMES, blankExamForm, blankLessonForm, blankQuizForm, byGrade, byStage, byTerm, examFormFrom, lessonFormFrom, quizFormFrom, sortLessons, sortQuizzes, stageCounts } from "./lessons.presenter.js";
@@ -181,6 +182,8 @@ function renderStageLists(stage, myStages) {
   document.getElementById("it-lessons").onclick = () => { lessonsState.innerTab = "lessons"; renderTeacherLessons(stage); };
   document.getElementById("it-quizexams").onclick = () => { lessonsState.innerTab = "quizexams"; renderTeacherLessons(stage); };
   document.querySelectorAll("[data-gf]").forEach((b) => b.onclick = () => { lessonsGradeFilter = b.dataset.gf; renderTeacherLessons(stage); });
+  const gfSel = document.querySelector("[data-gfsel]");
+  if (gfSel) gfSel.onchange = () => { lessonsGradeFilter = gfSel.value; renderTeacherLessons(stage); };
   const addL = document.getElementById("ls-addbig");
   if (addL) addL.onclick = () => { lessonsState.lessonForm = emptyLessonForm(); lessonsState.lessonFormOpen = true; renderTeacherLessons(stage); };
   const addQ = document.getElementById("qz-addbig");
@@ -205,6 +208,7 @@ function renderStageLists(stage, myStages) {
     lessonsState.quizFormOpen = true;
     renderTeacherLessons(stage);
   });
+  document.querySelectorAll("[data-qcopy]").forEach((b) => b.onclick = () => teacherCopyQuiz(b.dataset.qcopy, stage));
   document.querySelectorAll("[data-qdel]").forEach((b) => b.onclick = () => teacherDeleteQuiz(b.dataset.qdel, stage));
   document.querySelectorAll("[data-qres]").forEach((b) => b.onclick = () => {
     lessonsState.quizResultsOpenFor = lessonsState.quizResultsOpenFor === b.dataset.qres ? null : b.dataset.qres;
@@ -269,3 +273,27 @@ export function set_dashGradeFilter(v) { return (dashGradeFilter = v); }
 
 
 
+
+/* نسخ كويز لصف/مرحلة تانية (10): نسخة مستقلة بنفس الأسئلة على الصف الجديد.
+   كتابة واحدة بس، ولو فشلت مفيش أي حاجة بتتسجل */
+async function teacherCopyQuiz(id, stage) {
+  const q = lessonsState.quizzes.find((x) => x.id === id);
+  if (!q) return;
+  const opts = GRADES.filter((g) => g !== q.grade).map((g) => ({ v: g, t: g + " (" + (STAGE_NAMES[stageOfGrade(g)] || stageOfGrade(g)) + ")" }));
+  if (!opts.length) { showToast("مفيش صف تاني تنسخ ليه.", "bad"); return; }
+  const grade = await pickDialog("نسخ «" + q.title + "» لصف:", opts);
+  if (!grade) return;
+  try {
+    await saveQuiz(null, {
+      teacherId: q.teacherId || (fbUser && fbUser.uid),
+      teacherName: q.teacherName || (fbProfile && fbProfile.name) || "",
+      subject: q.subject || "", stage: stageOfGrade(grade), grade,
+      term: tTerm(), title: q.title, lessonId: null,
+      questions: (q.questions || []).map((x) => Object.assign({}, x)),
+      maxAttempts: q.maxAttempts || 0,
+    });
+    showToast("اتنسخ «" + q.title + "» لـ " + grade + " ✅", "good");
+    await teacherLoadLessons();
+    renderTeacherLessons(stage);
+  } catch (e) { showToast("مشكلة في النسخ: " + (e.message || e), "bad"); }
+}

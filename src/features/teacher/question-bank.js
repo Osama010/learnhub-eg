@@ -7,6 +7,7 @@ import { newBatch } from "../../main/data.js";
 import { qFromStored } from "../../domain/quiz.js";
 import { serverNow } from "../../main/data.js";
 import { TYPE_LABELS, bankItemDoc, bankNewestFirst, bankRowMatches } from "./question-bank.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- بنك الأسئلة ---------- */
 export async function saveToBank(questions) {
@@ -46,19 +47,19 @@ export async function openBankPicker(qs, stage) {
     });
   };
   card.querySelectorAll("[data-bdel]").forEach((b) => b.onclick = async () => {
-    if (!confirm("تحذف السؤال ده من البنك؟ (الكويزات اللي استخدمته مش هتتأثر)")) return;
+    if (!await confirmDialog("تحذف السؤال ده من البنك؟ (الكويزات اللي استخدمته مش هتتأثر)")) return;
     try {
       await deleteBankItem(b.dataset.bdel);
       const row = card.querySelector(`[data-brow="${b.dataset.bdel}"]`);
       if (row) row.remove();
       bank = bank.filter((x) => x.id !== b.dataset.bdel);
       if (!bank.length) card.querySelector("#bk-add").disabled = true;
-    } catch (e) { alert("مشكلة: " + (e.message || e)); }
+    } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
   });
   const addBtn = card.querySelector("#bk-add");
   if (addBtn) addBtn.onclick = async () => {
     const picked = Array.from(card.querySelectorAll("[data-bsel]:checked")).map((c) => bank.find((x) => x.id === c.dataset.bsel)).filter(Boolean);
-    if (!picked.length) { alert("علّم على سؤال واحد على الأقل."); return; }
+    if (!picked.length) { await alertDialog("علّم على سؤال واحد على الأقل."); return; }
     picked.forEach((bq) => { if (bq.q) qs.push(qFromStored(bq.q)); });
     try {
       const batch = newBatch();

@@ -7,7 +7,7 @@ import { teacherStagesText } from "./subjects.js";
 import { STAGES } from "./subjects.presenter.js";
 import { subChip } from "../../shared/subscriptions.js";
 import { openConfirmOverlay } from "../../shared/terms.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { deleteTeacherEverywhere, waLink } from "../../shared/transfer.js";
 import { sendPasswordReset, setTeacherSignupStatus } from "../../main/data.js";
 import { gradesSummary } from "../auth/teacher-signup.presenter.js";
@@ -245,7 +245,7 @@ async function adminRejectSignup(id) {
   if (!canDo(myAdminAccess(), "teachers_manage")) { showToast("مش عندك صلاحية إدارة المدرسين."); return; }
   const g = (adminCache.signups || []).find((x) => x.id === id);
   if (!g) return;
-  if (!confirm(`رفض طلب "${g.name}"؟ مش هيتبعتله إشعار، بلّغه بنفسك لو حابب.`)) return;
+  if (!await confirmDialog(`رفض طلب "${g.name}"؟ مش هيتبعتله إشعار، بلّغه بنفسك لو حابب.`)) return;
   try {
     await setTeacherSignupStatus(id, "rejected");
     adminLogAction("رفض طلب مدرس", "teacher", id, g.name || "", g.email || "");
@@ -253,7 +253,7 @@ async function adminRejectSignup(id) {
     showToast("اترفض طلب " + g.name, "good");
     await adminLoad();
     adminTeachers();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 let taPhotoData = null;
 
@@ -282,7 +282,7 @@ async function adminResetTeacher(id) {
   if (!canDo(myAdminAccess(), "teachers_manage")) { showToast("مش عندك صلاحية تعديل المدرسين."); return; }
   const t = adminCache.teachers.find((x) => x.id === id);
   if (!t) return;
-  if (!confirm(`هيتبعت إيميل إعادة ضبط الباسورد للمدرس "${t.name}" على ${t.email}. موافق؟`)) return;
+  if (!await confirmDialog(`هيتبعت إيميل إعادة ضبط الباسورد للمدرس "${t.name}" على ${t.email}. موافق؟`)) return;
   try {
     await sendPasswordReset(t.email);
     taMsg("اتبعت إيميل إعادة الضبط لـ " + t.email + " ✅", true);
@@ -389,7 +389,7 @@ async function adminToggleTeacher(id) {
       showToast(t.active === false ? `رجع ${t.name} للمنصة ✅` : `اتوقف ${t.name} مؤقتًا.`, "good");
       await adminLoad();
       adminTeachers();
-    } catch (e) { alert("مشكلة: " + (e.message || e)); }
+    } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
   };
   // إلغاء الإيقاف على طول من غير مودال — مفيش فيه خطر
   if (t.active === false) return doToggle();

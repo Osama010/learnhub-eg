@@ -6,6 +6,11 @@
 <!-- @@ app.platNavHtml_3 | LOGO_ICON_SVG,av,esc,nm,profileHash,themeIcon -->
 <div class="pnav"><div class="pnav-in">
     <a class="brand" href="#/login" style="display:flex; align-items:center; gap:7px;">${LOGO_ICON_SVG}<span style="font-weight:900; font-size:19px; color:var(--primary-dark);">المستر</span></a>
+    <span class="qs" id="qs">
+      <button type="button" class="qs-btn" data-qsopen title="بحث سريع">🔍</button>
+      <input id="qs-in" class="qs-in" type="search" placeholder="ابحث عن درس، كويز، طالب…" autocomplete="off" aria-label="بحث سريع">
+      <div class="qs-panel" id="qs-panel" style="display:none;"></div>
+    </span>
     <span class="mezone">
       <span class="mewrap">
         <button type="button" class="me" data-medrop><span class="nm">${esc(nm)}</span>${av}<span class="mechev">▾</span></button>

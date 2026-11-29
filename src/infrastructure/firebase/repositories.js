@@ -8,7 +8,7 @@ import { addAdmin, removeAdmin, getAdminPin, setAdminPinDoc, clearLegacyAdminPin
 import { addCoreSubjects, addSubject, deleteSubject, updateSubject } from "./subjects.js";
 import { deleteLibraryItem, saveLibraryItem } from "./library.js";
 import { clearBroadcast, publishBroadcast, setCurrentTerm } from "./settings.js";
-import { createAuthUser, createManagedAuthUser, createManagedAuthUserWithPassword, sendPasswordReset } from "./auth.js";
+import { createAuthUser, createManagedAuthUser, createManagedAuthUserWithPassword, deleteManagedAuthUser, sendPasswordReset } from "./auth.js";
 import { batchSetRequestStatus } from "./requests.js";
 
 const TEACHER_COLLECTIONS = ["lessons", "quizzes", "exams", "announcements", "questionBank", "studentNotes", "quizAttempts", "lessonRatings"];
@@ -159,6 +159,7 @@ export function firebaseRepositories() {
       sendPasswordReset: (email) => sendPasswordReset(email),
       createManagedUser: (email) => createManagedAuthUser(email),
       createManagedUserWithPassword: (email, password) => createManagedAuthUserWithPassword(email, password),
+      deleteManagedUser: (email, password) => deleteManagedAuthUser(email, password),
       async createUser(email, password) {
         const cred = await createAuthUser(email, password);
         return { uid: cred.user.uid, sendEmailVerification: () => cred.user.sendEmailVerification() };

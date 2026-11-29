@@ -27,7 +27,9 @@ export function roleMismatchMessage({ expectedRole, role, blockedStatus, relinkS
 
 export const LOGIN_MSG = {
   needCredentials: "اكتب الإيميل والباسورد.",
+  needCredentialsPhone: "اكتب رقم الموبايل أو الإيميل والباسورد.",
   needEmailForReset: "اكتب الإيميل الأول وبعدين اضغط نسيت الباسورد.",
+  needIdForReset: "اكتب رقم الموبايل أو الإيميل الأول وبعدين اضغط نسيت الباسورد.",
   resetSent: "لو الإيميل ده مسجل مشرف ومرتبط بباسورد، هيوصله لينك إعادة الضبط على إيميله.",
   notStudent: "الإيميل ده مش مسجل عندنا كطالب. لو أول مرة تستخدم المنصة، سجّل حسابك من اللينك اللي تحت.",
   notTeacher: "الإيميل ده مش مسجل كمدرس عندنا. حسابات المدرسين بيعملها الأدمن — كلّمه يضيفك.",

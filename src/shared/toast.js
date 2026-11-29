@@ -21,6 +21,57 @@ export function showToast(msg, type) {
   if (type === "good") setTimeout(close, 3500);
 }
 
+/* حوار تأكيد في نص الشاشة (بديل confirm الأصلي): بيرجّع Promise<boolean>.
+   تأكيد = true، إلغاء أو ضغط على الخلفية = false. */
+export function confirmDialog(msg) {
+  return new Promise((resolve) => {
+    const old = document.querySelector(".toastwrap");
+    if (old) old.remove();
+    const w = document.createElement("div");
+    w.className = "toastwrap";
+    w.innerHTML = T("app.confirmDialog");
+    w.querySelector(".tmsg").textContent = msg || "";
+    const done = (v) => { if (w.parentNode) w.remove(); resolve(v); };
+    w.querySelector("[data-ok]").onclick = () => done(true);
+    w.querySelector("[data-cancel]").onclick = () => done(false);
+    w.onclick = (e) => { if (e.target === w) done(false); };
+    document.body.appendChild(w);
+  });
+}
+
+/* اختيار من قايمة في نافذة في نص الشاشة (بديل أي prompt أو select مخفي).
+   بيرجع القيمة المختارة أو null لو المستخدم قفل. */
+export function pickDialog(title, opts) {
+  return new Promise((resolve) => {
+    const old = document.querySelector(".toastwrap");
+    if (old) old.remove();
+    const w = document.createElement("div");
+    w.className = "toastwrap";
+    w.innerHTML = T("app.pickDialog", { esc: (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])), opts: opts || [], title: title || "" });
+    const done = (v) => { if (w.parentNode) w.remove(); resolve(v); };
+    w.querySelector("[data-ok]").onclick = () => done(w.querySelector("#pick-sel").value);
+    w.querySelector("[data-cancel]").onclick = () => done(null);
+    w.onclick = (e) => { if (e.target === w) done(null); };
+    document.body.appendChild(w);
+  });
+}
+
+/* رسالة معلومات/تنبيه في نص الشاشة (بديل alert الأصلي): بتفضل لحد ما المستخدم يدوس تمام. */
+export function alertDialog(msg) {
+  return new Promise((resolve) => {
+    const old = document.querySelector(".toastwrap");
+    if (old) old.remove();
+    const w = document.createElement("div");
+    w.className = "toastwrap";
+    w.innerHTML = T("app.showToast", { icon: "ℹ️", type: "bad" });
+    w.querySelector(".tmsg").textContent = msg || "";
+    const close = () => { if (w.parentNode) w.remove(); resolve(); };
+    w.querySelector("button").onclick = close;
+    w.onclick = (e) => { if (e.target === w) close(); };
+    document.body.appendChild(w);
+  });
+}
+
 /* التقاط أي خطأ غير متوقع في الصفحة: يظهر كرسالة مفهومة في النص
    بدل ما الصفحة تضرب، والتفاصيل الفنية بتتسجل في الكونسول للمراجعة */
 window.addEventListener("error", (e) => {

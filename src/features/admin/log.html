@@ -16,7 +16,7 @@
           <td class="ltr">${fmtTs(l.at)}</td><td>${esc(l.action || "—")}</td><td>${esc(l.targetName || "—")}</td><td>${esc(l.details || "—")}</td><td>${esc(l.by || "—")}</td>
         </tr>`).join("")}</tbody></table></div>` : `<p class="muted center">مفيش حركات بالفلاتر دي لسه.</p>`}
     </div>
-<!-- @@ admin.adminStats | STAGES,canAnnounce,isOwner,activeBroadcastText,adminCache,approved,esc,gradesOfStage,pending,stageOfGrade,statusChip,students,subChip,subFmtDate,subInfo,teacherStagesText,teachers,termCurrent,termName,tsToDate -->
+<!-- @@ admin.adminStats | STAGES,canAnnounce,isOwner,activeBroadcastText,adminCache,approved,esc,gradesOfStage,pending,shortcuts,stageOfGrade,statusChip,students,subChip,subFmtDate,subInfo,teacherStagesText,teachers,termCurrent,termName,tsToDate -->
 
     ${isOwner ? `<div class="card u-bord4pxsolidvarprimary">
       <div class="btnrow u-justspacebetween-flexwrap">
@@ -31,6 +31,23 @@
       </div>
       <p class="msg" id="term-msg"></p>
     </div>` : ""}
+    <div class="card">
+      <div class="btnrow u-justspacebetween-flexwrap">
+        <b class="u-fs15px">⚡ اختصارات سريعة</b>
+        <span class="muted u-fs12px">كل شاشة من غير ما تدور في التابات</span>
+      </div>
+      <div class="btnrow u-mt8px" style="flex-wrap:wrap;">
+        ${shortcuts.map((s) => `<button type="button" class="btn sm ghost" data-goto="${s.hash}">${s.icon} ${esc(s.label)}</button>`).join("")}
+      </div>
+    </div>
+    <div class="card">
+      <div class="btnrow u-justspacebetween-flexwrap">
+        <b class="u-fs15px">🩺 صحة النظام</b>
+        <button type="button" class="btn sm ghost" id="hl-refresh">إعادة الفحص</button>
+      </div>
+      <p class="muted u-fs12px u-m4px0">فحص سريع من المتصفح نفسه: الاتصال، الكاش، التخزين، والجلسة. مفيش أي قراءة زيادة من قاعدة البيانات.</p>
+      <div id="health-rows" class="u-mt8px"><span class="muted u-fs13px">بيفحص…</span></div>
+    </div>
     <div class="statcards">
       <div class="statcard"><div class="num">${teachers.length}</div><div class="lbl">مدرس</div></div>
       <div class="statcard"><div class="num">${students.length}</div><div class="lbl">طالب</div></div>

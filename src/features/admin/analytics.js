@@ -8,6 +8,7 @@ import { listCreatedSince, countByStage } from "../../main/data.js";
 import { aanExportRows } from "../../domain/reporting.js";
 import { toStoredTime } from "../../main/data.js";
 import { adminAnalyticsCsv, buildAdminAnalyticsModel } from "./analytics.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ======================= تحليل الأدمن (نسخة خفيفة من غير ملخص يومي) ======================= */
 let aanState = { days: 30 };
@@ -48,7 +49,7 @@ function aanExport(kind, m) {
 }
 function aanPrint(m) {
   const w = window.open("", "_blank");
-  if (!w) { alert("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
+  if (!w) { alertDialog("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
   w.document.write(T("admin.aanPrint", { aanHtml, aanState, m }));
   w.document.close();
 }

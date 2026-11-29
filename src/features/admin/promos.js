@@ -3,6 +3,7 @@ import { PROMO_KINDS, promoLabel, promoStatus, validatePromo } from "../../domai
 import { bumpPromoUse, deletePromo, getPromo, listPromos, savePromo, serverNow, updatePromo } from "../../main/data.js";
 import { subDateStr } from "../../domain/subscription.js";
 import { trialSubData } from "../../domain/promo.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- أكواد التجربة والخصم (أدمن) ---------- */
 export function listHtml(list) {
@@ -42,7 +43,7 @@ export async function mountPromos(anchor) {
         try { await updatePromo(p.code, { active: p.active === false }); list = await listPromos(); draw(); } catch (e) { msg("فشل التعديل."); }
       });
       box.querySelectorAll("[data-pd]").forEach((b) => b.onclick = async () => {
-        if (!confirm("مسح الكود " + b.dataset.pd + "؟")) return;
+        if (!await confirmDialog("مسح الكود " + b.dataset.pd + "؟")) return;
         try { await deletePromo(b.dataset.pd); list = await listPromos(); draw(); } catch (e) { msg("فشل المسح."); }
       });
     };

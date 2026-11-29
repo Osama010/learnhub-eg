@@ -2,6 +2,7 @@ import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
 import { qNew } from "../../domain/quiz.js";
 import { QTYPES } from "./lessons.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- محرر أسئلة الكويز/الامتحان (HTML + ربط الأحداث + تصغير صور الأسئلة) ---------- */
 // تصغير صورة سؤال قبل الحفظ: بحد أقصى 800px وجودة مناسبة، ورفض لو عدّت 400KB
@@ -101,7 +102,7 @@ export function bindQuizEditor(p, qs, rerender) {
     const file = el.files && el.files[0];
     if (!file) return;
     try { qs[i].img = await resizeQuestionImage(file); rerender(); }
-    catch (err) { alert(err.message || "مشكلة في الصورة."); }
+    catch (err) { await alertDialog(err.message || "مشكلة في الصورة."); }
   });
   document.querySelectorAll(`[data-${p}qimgd]`).forEach((b) => b.onclick = () => { qs[Number(b.dataset[p + "qimgd"])].img = ""; rerender(); });
   document.querySelectorAll(`[data-${p}qpd]`).forEach((b) => b.onclick = () => {

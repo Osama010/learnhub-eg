@@ -107,9 +107,11 @@
         <a class="btn sm" href="#/teacher/add-students" title="إضافة طالب أو رفع قايمة طلاب من ملف">➕ إضافة طلاب</a>
         <a class="btn sm ghost" href="#/teacher/transfer" title="صفحة منفصلة لنقل دفعة من طلابك لصف تاني">📦 نقل جماعي بين الصفوف</a>
       </div>
-      ${((fbProfile && fbProfile.stages) || []).length ? `<div class="btnrow u-mb10px">
-        <button type="button" class="btn sm ${!dashGradeFilter ? "" : "ghost"}" data-dgf="">كل الصفوف</button>
-        ${[...new Set(((fbProfile && fbProfile.stages) || []).flatMap((st) => gradesOfStage(st)))].map((g) => `<button type="button" class="btn sm ${dashGradeFilter === g ? "" : "ghost"}" data-dgf="${esc(g)}">${esc(g.replace("الصف ", ""))}</button>`).join("")}
+      ${((fbProfile && fbProfile.stages) || []).length ? `<div class="filters u-mb10px">
+        <select id="dgf-sel" aria-label="فلتر الصف الدراسي">
+          <option value="">كل الصفوف</option>
+          ${[...new Set(((fbProfile && fbProfile.stages) || []).flatMap((st) => gradesOfStage(st)))].map((g) => `<option value="${esc(g)}" ${dashGradeFilter === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
+        </select>
       </div>` : ""}
       <table class="ttable resp">
         <thead><tr><th>الاسم</th><th>السنة</th><th>ولي الأمر</th><th>تقدمه</th><th>إجراءات</th></tr></thead>

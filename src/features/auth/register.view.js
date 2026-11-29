@@ -1,8 +1,22 @@
 /* View شاشة التسجيل: DOM بس (قراءة الفورم وتحديث العرض). مفيهاش قرارات ولا بيانات. */
+import { showFieldErrors } from "../../shared/form-errors.js";
 import { showToast } from "../../shared/toast.js";
 import { teacherShownForGrade } from "./register.presenter.js";
 
 const el = (id) => document.getElementById(id);
+
+/* أسماء حقول البريزنتر ← عناصر الفورم */
+const REG_FIELDS = {
+  name: "rg-name", phone: "rg-phone", grade: "rg-grade", parentPhone: "rg-parent-phone",
+  password: "rg-pass1", password2: "rg-pass2", teacherIds: "rg-teachers",
+};
+
+/* أخطاء التحقق بتتعلّم تحت كل حقل مرة واحدة، من غير حوار بيسد الشاشة */
+export function showRegFieldErrors(errors) {
+  const m = el("rg-msg");
+  if (m) { m.textContent = "راجِع الحقول المعلّمة بالأحمر."; m.className = "msg bad"; }
+  showFieldErrors((errors || []).map((e) => ({ id: REG_FIELDS[e.f] || e.f, msg: e.msg, container: e.f === "teacherIds" })));
+}
 
 export function readRegisterForm() {
   return {
@@ -22,6 +36,7 @@ export function showRegMessage(t, good) {
   const m = el("rg-msg");
   if (m) { m.textContent = t || ""; m.className = "msg " + (good ? "good" : "bad"); }
   if (t) showToast(t, good ? "good" : "bad");
+  showFieldErrors([]); // رسالة سيرفر: نشيل أي تعليم حقول قديم
 }
 
 export function filterRegTeachers() {

@@ -51,6 +51,23 @@ export async function createManagedAuthUserWithPassword(email, password) {
     if (secondary) try { await secondary.delete(); } catch (_) {}
   }
 }
+/** حذف حساب Auth يتيم: بنسجّل دخوله بنفس الباسورد المؤقت اللي اتعمل بيه (تطبيق ثانوي مؤقت) وبنمسحه فورًا.
+    بيستخدم لما حفظ ملف الطالب يفشل بعد ما حساب الدخول اتعمل، عشان ميبقاش حساب شبح يمنع إعادة المحاولة.
+    بيرجّع true لو اتمسح، false لو مقدرناش (مش بيرمي خطأ — التنظيف محاولة بذل جهد بس). */
+export async function deleteManagedAuthUser(email, password) {
+  let secondary = null;
+  try {
+    secondary = firebase.initializeApp(FIREBASE_CONFIG, "tclean" + Date.now() + "_" + Math.floor(Math.random() * 1e6));
+    const sa = secondary.auth();
+    const cred = await sa.signInWithEmailAndPassword(email, password);
+    await cred.user.delete();
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    if (secondary) try { await secondary.delete(); } catch (_) {}
+  }
+}
 export async function createAuthUserSecondary(email, pass) {
   let secondary = null;
   try {

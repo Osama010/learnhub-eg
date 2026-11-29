@@ -1,4 +1,5 @@
 export const EN_LANDING = {
+"القائمة": "Menu",
 "ملفات": "files",
 "بيك": "your",
 "أثبّت المنصة إزاي؟": "How do I install the platform?",
@@ -53,6 +54,7 @@ export const EN_LANDING = {
 "اشترك": "Subscribe",
 "اضغط زرار المشاركة (المربع اللي فيه سهم لفوق)، ثم اختار «إضافة إلى الشاشة الرئيسية»": "Tap the share button (the square with an up arrow), then choose \"Add to Home Screen\"",
 "اضغط في أي مكان لتشغيل الصوت": "Tap anywhere to play sound",
+"اضغط للتشغيل": "Tap to play",
 "اطلب حساب مدرس": "Request a teacher account",
 "اعمل": "Make",
 "افتح الموقع في": "Open the site in",

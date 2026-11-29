@@ -6,4 +6,7 @@ export function openFirebaseClient(config) {
   fbAuth = firebase.auth();
   fbAuth.languageCode = "ar"; // إيميلات التفعيل واسترجاع الباسورد توصل بالعربي
   fbDb = firebase.firestore();
+  // تخزين محلي لبيانات Firestore: القراءات بترجع من الجهاز فورًا على الشبكات الضعيفة بدل ما تعلّق الواجهة.
+  // الفشل متجاهَل عمدًا (متصفح قديم/تبويبات متضاربة): المنصة تفضل شغالة شبكة-مباشرة زي الأول.
+  try { if (fbDb.enablePersistence) fbDb.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (_) {}
 }

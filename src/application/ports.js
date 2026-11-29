@@ -74,6 +74,7 @@ export const PORTS = {
     "sendPasswordReset", // (email) -> void
     "createManagedUser", // (email) -> {uid, emailSent}   حساب بباسورد عشوائي + إيميل اختيار الباسورد، من غير تسجيل دخول
     "createManagedUserWithPassword", // (email, password) -> {uid}   حساب بباسورد مؤقت محدد (لطلاب الموبايل)، من غير إيميل ولا تسجيل دخول
+    "deleteManagedUser", // (email, password) -> bool   مسح حساب يتيم بتسجيل الدخول بنفس باسورد إنشائه (بذل جهد، من غير رمي خطأ)
   ],
 };
 

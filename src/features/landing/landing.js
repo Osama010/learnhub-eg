@@ -25,7 +25,9 @@ export async function renderLanding() {
     ev.preventDefault();
     const t = document.getElementById(el.dataset.goto);
     if (t && t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "start" });
+    closeMobileMenu();
   });
+  setupMobileMenu();
   const more = document.getElementById("lp-more");
   if (more) more.onclick = () => {
     const l = document.getElementById("lp-long");
@@ -42,52 +44,68 @@ export async function renderLanding() {
   setupIntroVideo();
 }
 
+/* ---------- قايمة البرجر في الموبايل: نفس لينكات الهيدر اللي بتتخبّى ---------- */
+function closeMobileMenu() {
+  const m = document.getElementById("lp-mmenu"), b = document.getElementById("lp-burger");
+  if (m) m.classList.remove("open");
+  if (b) b.setAttribute("aria-expanded", "false");
+}
+function setupMobileMenu() {
+  try {
+    const b = document.getElementById("lp-burger"), m = document.getElementById("lp-mmenu");
+    if (!b || !m) return;
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      const open = !m.classList.contains("open");
+      m.classList.toggle("open", open);
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    document.addEventListener("click", (ev) => {
+      if (!m.classList.contains("open")) return;
+      if (ev.target.closest && (ev.target.closest("#lp-mmenu") || ev.target.closest("#lp-burger"))) return;
+      closeMobileMenu();
+    });
+  } catch (_) {}
+}
+
 /* ---------- الفيديو التعريفي ----------
-   بيشتغل أول ما الصفحة تفتح وهو صامت (المتصفح بيمنع الصوت من غير لمسة). أول ضغطة/لمسة/زرار في أي مكان
-   بتفتح الصوت (ولو لسه في أول ثواني بيرجع للبداية)، وفي زرار صوت واضح. لو ملف الفيديو مش موجود بيظهر مكانه كارت بسيط. */
-const UNMUTE_EVENTS = ["pointerdown", "touchend", "click", "keydown", "wheel", "scroll"];
+   بيتحمّل عند الضغط بس (preload=none): صفحة الهبوط بتفتح خفيفة من غير 1.5 ميجا فيديو،
+   وأول ضغطة على الفيديو بتشغّله بالصوت (إيماءة مستخدم فالمتصفح بيسمح). زرار الصوت بيكتم/يشغّل.
+   لو ملف الفيديو مش موجود بيظهر مكانه كارت بسيط. */
 export function setupIntroVideo() {
   const box = document.getElementById("lp-video"), v = document.getElementById("lp-vid");
   if (!box || !v) return;
   const btn = document.getElementById("lp-snd"), hint = document.getElementById("lp-vhint");
   const ico = document.getElementById("lp-sndico"), txt = document.getElementById("lp-sndtxt");
-  let off = false;
   const paint = () => {
     const on = !v.muted;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
     ico.textContent = on ? "🔊" : "🔇";
     txt.textContent = on ? "كتم الصوت" : "تشغيل الصوت";
     box.classList.toggle("sound-on", on);
-    if (on && hint) hint.style.display = "none";
+    if (!v.paused && hint) hint.style.display = "none";
   };
-  const detach = () => { off = true; UNMUTE_EVENTS.forEach((n) => document.removeEventListener(n, onFirst, true)); };
-  const unmute = () => {
+  const startPlay = (withSound) => {
     try {
-      v.muted = false; v.volume = 1;
-      if (v.currentTime < 3) v.currentTime = 0;
+      v.muted = !withSound; v.volume = 1;
       const p = v.play();
-      const ok = () => { paint(); if (!v.muted) detach(); };
-      if (p && p.then) p.then(ok).catch(() => { v.muted = true; paint(); v.play().catch(() => {}); });
-      else ok();
-    } catch (_) { v.muted = true; paint(); }
+      if (p && p.then) p.then(paint).catch(() => { v.muted = true; paint(); v.play().catch(() => {}); });
+      else paint();
+    } catch (_) { paint(); }
   };
-  function onFirst(ev) {
-    if (!document.body.contains(v)) { detach(); return; }
-    if (ev && (ev.type === "wheel" || ev.type === "scroll")) { document.removeEventListener("wheel", onFirst, true); document.removeEventListener("scroll", onFirst, true); }
-    if (ev && ev.target && btn.contains(ev.target)) return;
-    unmute();
-  }
-  const fallback = () => { box.classList.add("no-video"); detach(); };
+  const fallback = () => { box.classList.add("no-video"); };
   const src = v.querySelector("source");
   if (src) src.addEventListener("error", fallback);
   v.addEventListener("error", fallback);
-  setTimeout(() => { if (v.readyState === 0 && v.networkState === 3) fallback(); }, 3000);
-  btn.onclick = () => { if (v.muted) unmute(); else { v.muted = true; paint(); } detach(); };
-  UNMUTE_EVENTS.forEach((n) => document.addEventListener(n, onFirst, true));
-  v.muted = true;
-  const p = v.play();
-  if (p && p.catch) p.catch(() => {});
+  btn.onclick = (ev) => {
+    ev.stopPropagation();
+    if (v.paused) { startPlay(true); return; }
+    if (v.muted) { v.muted = false; v.volume = 1; } else v.muted = true;
+    paint();
+  };
+  v.onclick = () => { if (v.paused) startPlay(true); else { v.pause(); if (hint) hint.style.display = ""; } };
   v.addEventListener("volumechange", paint);
+  v.addEventListener("play", paint);
   paint();
 }
 

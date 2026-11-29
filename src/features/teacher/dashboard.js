@@ -10,7 +10,7 @@ import { dashGradeFilter, set_dashGradeFilter, lessonsState } from "./lessons.js
 import { openStudentNotes } from "./notes.js";
 import { broadcastBannerHtml } from "../../shared/subscriptions.js";
 import { bindPlatNav, platNavHtml } from "../../shared/theme.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { confirmDeleteStudent, renderTransferPage, waLink } from "../../shared/transfer.js";
 import { getBroadcast, listLessonsOfTeacher, listExamsOfTeacher, listQuizzesOfTeacher, addQuizRaw, dropLessonQuizField } from "../../main/data.js";
 import { listStudentsOfTeacher } from "../../main/data.js";
@@ -163,6 +163,8 @@ export async function renderTeacherDash() {
   document.querySelectorAll("[data-grq-ok]").forEach((b) => b.onclick = () => teacherAnswerGradeReq(b.dataset.grqOk, true));
   document.querySelectorAll("[data-grq-no]").forEach((b) => b.onclick = () => teacherAnswerGradeReq(b.dataset.grqNo, false));
   document.querySelectorAll("[data-dgf]").forEach((b) => b.onclick = () => { set_dashGradeFilter(b.dataset.dgf); renderTeacherDash(); });
+  const dgfSel = document.getElementById("dgf-sel");
+  if (dgfSel) dgfSel.onchange = () => { set_dashGradeFilter(dgfSel.value); renderTeacherDash(); };
   window.scrollTo(0, 0);
 }
 
@@ -170,7 +172,7 @@ export async function renderTeacherDash() {
 async function teacherAnswerGradeReq(studentId, accept) {
   const r = teacherGradeReqs.find((x) => x.id === studentId);
   if (!r) return;
-  if (accept && !confirm(`نقل ${r.studentName || "الطالب"} من «${r.fromGrade}» لـ «${r.toGrade}»؟`)) return;
+  if (accept && !await confirmDialog(`نقل ${r.studentName || "الطالب"} من «${r.fromGrade}» لـ «${r.toGrade}»؟`)) return;
   try {
     if (accept) {
       await updateStudent(studentId, { grade: r.toGrade });
@@ -229,7 +231,7 @@ async function teacherAnswerAddReq(id, accept) {
   try {
     await useCases.answerJoinRequest(r, accept, fbUser.uid);
     renderTeacherDash();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 async function teacherSetStatus(id, status) {
@@ -238,7 +240,7 @@ async function teacherSetStatus(id, status) {
     await useCases.changeStudentStatus(s || { id }, status);
     await teacherLoad();
     renderTeacherDash();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 async function teacherResetStudent(id) {
@@ -246,18 +248,18 @@ async function teacherResetStudent(id) {
   if (!s) return;
   if (isPhoneAuthEmail(s.email)) {
     // طالب بالموبايل: باسورد مؤقت جديد (6 أرقام) بيتعرض للمدرس مرة واحدة، والطالب لازم يغيّره أول دخول. الملف والنتايج مابيتغيروش
-    if (!confirm(`هتولّد باسورد مؤقت جديد لـ ${s.name}. الباسورد القديم هيتقفل فورًا. موافق؟`)) return;
+    if (!await confirmDialog(`هتولّد باسورد مؤقت جديد لـ ${s.name}. الباسورد القديم هيتقفل فورًا. موافق؟`)) return;
     try {
       const r = await useCases.resetStudentTempPassword(s);
       showTempPasswordDialog({ name: s.name, phone: s.phone, temp: r.tempPassword, reset: true });
-    } catch (e) { alert(e && e.code ? authErrAr(e) : "مشكلة: " + (e.message || e)); }
+    } catch (e) { await alertDialog(e && e.code ? authErrAr(e) : "مشكلة: " + (e.message || e)); }
     return;
   }
-  if (!confirm(`هيتبعت إيميل إعادة ضبط الباسورد لـ ${s.email}. موافق؟`)) return;
+  if (!await confirmDialog(`هيتبعت إيميل إعادة ضبط الباسورد لـ ${s.email}. موافق؟`)) return;
   try {
     await useCases.sendPasswordReset(s.email);
-    alert("اتبعت الإيميل ✅ الطالب يفتحه ويعمل باسورد جديد.");
-  } catch (e) { alert(authErrAr(e)); }
+    await alertDialog("اتبعت الإيميل ✅ الطالب يفتحه ويعمل باسورد جديد.");
+  } catch (e) { await alertDialog(authErrAr(e)); }
 }
 
 /* إيقاف طالب مؤقتًا عن محتوى المدرس ده بس (من غير ما يتأثر باقي مدرسيه): بنضيف/نشيل uid المدرس في suspendedBy */
@@ -269,7 +271,7 @@ async function teacherSuspendToggle(id, suspend) {
     showToast(suspend ? `اتوقف ${s.name} عن محتواك مؤقتًا ⛔` : `رجع وصول ${s.name} لمحتواك ✅`, "good");
     await teacherLoad();
     renderTeacherDash();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 /* حذف نهائي: مودال تأكيد بيوضح إن المحاولات والتقييمات والبيانات كلها هتتمسح */

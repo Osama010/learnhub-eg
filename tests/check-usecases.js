@@ -59,7 +59,7 @@ const root = path.resolve(__dirname, "..");
   ok(pr.roleMismatchMessage({ expectedRole: "student", role: "unknown", relinkStage: "R2" }).endsWith("R2"), "كود الربط");
   const rp = await import(root + "/src/features/auth/register.presenter.js");
   ok(rp.presentRegistration({ name: "", email: "" }).error === "اكتب اسمك.", "تحقق التسجيل");
-  ok(rp.presentRegistration({ name: "أ", email: "A@x.com", grade: "g", phone: "01012345678", parentPhone: "01112345678", pin: "1234", teacherIds: ["t"] }).values.email === "a@x.com", "قيم نضيفة");
+  ok(rp.presentRegistration({ name: "أحمد", grade: "g", phone: "01012345678", parentPhone: "01112345678", password: "secret1", password2: "secret1", teacherIds: ["t"] }).values.phone === "01012345678", "قيم نضيفة");
   ok(rp.teacherShownForGrade("", "x") === true, "مدرس بلا مراحل بيظهر");
   // first login
   db.students.set("fs1", { name: "ف", email: "f@x.com", teacherIds: ["a"], status: "approved" });

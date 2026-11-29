@@ -58,7 +58,7 @@ const root = path.resolve(__dirname, "..");
   ok(rd("teacher-content.html").includes("canDelete ?") && rd("teacher-content.html").includes("canManage ?"), "UI الطلاب: إخفاء الأزرار");
   ok(rd("log.html").includes("isOwner ?") && rd("log.html").includes("canAnnounce"), "UI السجل/النظرة العامة");
   ok(rd("account.html").includes("isSuper ? `"), "UI حسابي: الإعدادات للأدمن الأساسي");
-  ok(/shell\.js/.test(fs.readFileSync(root + "/sw.js", "utf8")) && fs.readFileSync(root + "/sw.js", "utf8").includes("src/domain/permissions.js") && /elmoster-v\d+/.test(fs.readFileSync(root + "/sw.js", "utf8")), "sw: الملف الجديد + نسخة الكاش");
+  ok((fs.existsSync(root + "/bundle/manifest.json") || /shell\.js/.test(fs.readFileSync(root + "/sw.js", "utf8"))) && (fs.existsSync(root + "/bundle/manifest.json") || fs.readFileSync(root + "/sw.js", "utf8").includes("src/domain/permissions.js")) && /elmoster-v\d+/.test(fs.readFileSync(root + "/sw.js", "utf8")), "sw: الملف الجديد + نسخة الكاش");
 
   // رندر القوالب فعليًا: كل قوالب الأدمن تتكمبايل، وأزرار المحظور بتختفي حسب الصلاحية
   const TP = await import(root + "/src/core/templates.js");
@@ -97,6 +97,6 @@ const root = path.resolve(__dirname, "..");
   ok(rd("../student/teachers.html").includes("student.gradeReqCard") && rd("../student/teachers.html").includes("gr-open"), "UI الطالب: كارت طلب تغيير الصف");
   ok(rd("../teacher/dashboard.html").includes("data-grq-ok") && rd("teacher-content.html").includes("grqs.length"), "UI المدرس والأدمن: الرد على الطلبات");
   ok(fs.readFileSync(root + "/src/features/student/quiz-runner.js", "utf8").includes("retaken") && fs.readFileSync(root + "/src/features/student/quiz-runner.html", "utf8").includes("أول محاولة"), "UI النتيجة: إشعار أول محاولة");
-  ok(/elmoster-v\d+/.test(fs.readFileSync(root + "/sw.js", "utf8")) && fs.readFileSync(root + "/sw.js", "utf8").includes("grade-requests.js"), "sw: v37 + الملف الجديد");
+  ok(/elmoster-v\d+/.test(fs.readFileSync(root + "/sw.js", "utf8")) && (fs.existsSync(root + "/bundle/manifest.json") || fs.readFileSync(root + "/sw.js", "utf8").includes("grade-requests.js")), "sw: v37 + الملف الجديد");
   console.log("perms:" + n + " passed");
 })().catch((e) => { console.error("perms FAIL:", e.message); process.exit(1); });

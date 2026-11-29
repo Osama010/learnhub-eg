@@ -3,7 +3,7 @@ import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
 import { adminCache, adminLayout, adminLoad, adminLogAction, myAdminAccess } from "./shell.js";
 import { canDo } from "../../domain/permissions.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { gradesOfStage } from "../../domain/student.js";
 import { useCases } from "../../main/compose.js";
 import { STAGES, missingCoreSubjects, stagesTextOf, subjectRows, validateNewSubject } from "./subjects.presenter.js";
@@ -97,17 +97,17 @@ async function adminSeedSubjects() {
     await useCases.addCoreSubjects(missing);
     await adminLoad();
     adminSubjects();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 async function adminDeleteSubject(id) {
   if (!canDo(myAdminAccess(), "content_manage")) { showToast("مش عندك صلاحية المواد والمكتبة."); return; }
   const s = (adminCache.subjects || []).find((x) => x.id === id);
-  if (!confirm(`متأكد إنك عايز تحذف مادة "${s ? s.name : ""}"؟`)) return;
+  if (!await confirmDialog(`متأكد إنك عايز تحذف مادة "${s ? s.name : ""}"؟`)) return;
   try {
     await useCases.deleteSubject(id);
     adminLogAction("حذف مادة", "subject", id, s ? s.name : "", "");
     await adminLoad();
     adminSubjects();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }

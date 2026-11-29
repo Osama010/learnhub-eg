@@ -5,7 +5,7 @@ import { renderLogin } from "../auth/login.js";
 import { closing } from "../../shared/common.js";
 import { bindTeacherTabs, teacherCache, teacherLoadLessons, teacherTabs } from "./dashboard.js";
 import { lessonsState } from "./lessons.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { batchUpdateTeacher } from "../../main/data.js";
 import { newBatch } from "../../main/data.js";
 import { sendPasswordReset } from "../../main/data.js";
@@ -41,7 +41,7 @@ export async function renderTeacherProfile() {
   document.getElementById("tp-file").onchange = (e) => tAvatarSave(e.target.files && e.target.files[0], msg);
   const del = document.getElementById("tp-del");
   if (del) del.onclick = async () => {
-    if (!confirm("متأكد إنك عايز تحذف صورتك؟")) return;
+    if (!await confirmDialog("متأكد إنك عايز تحذف صورتك؟")) return;
     try {
       const batch = newBatch();
       batchUpdateTeacher(batch, fbUser.uid, {

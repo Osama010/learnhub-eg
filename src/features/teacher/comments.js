@@ -4,7 +4,7 @@ import { buildReply, sortInbox, unansweredCount } from "../../domain/comments.js
 import { deleteLessonComment, listCommentsOfTeacher, replyToComment, serverNow } from "../../main/data.js";
 import { lessonsState } from "./lessons.js";
 import { threadHtml } from "../../shared/comments.view.js";
-import { showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, showToast  } from "../../shared/toast.js";
 
 /* ---------- صندوق أسئلة الطلاب للمدرس (بيتحمّل بس لما يدوس «اعرض الأسئلة»، قراءة واحدة بحد أقصى 100) ---------- */
 export function mountCommentsCard(anchorCard) {
@@ -21,7 +21,7 @@ export function mountCommentsCard(anchorCard) {
       const open = unansweredCount(list);
       body.innerHTML = '<p class="muted" style="margin:10px 0;">' + (list.length ? open + " سؤال مستني ردك من " + list.length : "") + "</p>" + threadHtml(sortInbox(list), { uid: null, fmt: fmtTs, canReply: true, showLesson: lessonTitle });
       body.querySelectorAll("[data-cdel]").forEach((b) => b.onclick = async () => {
-        if (!confirm("تحذف السؤال ده؟")) return;
+        if (!await confirmDialog("تحذف السؤال ده؟")) return;
         try { await deleteLessonComment(b.dataset.cdel); list = list.filter((x) => x.id !== b.dataset.cdel); draw(); }
         catch (e) { showToast("مقدرتش أحذف: " + (e.message || e)); }
       });

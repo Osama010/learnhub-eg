@@ -3,6 +3,7 @@ import { esc } from "../../core/utils.js";
 import { GRADES } from "../../domain/student.js";
 import { fmtLive, liveState, startMsOf, validateLive } from "../../domain/live.js";
 import { addLiveClass, deleteLiveClass, listLiveOfTeacher, toStoredTime } from "../../main/data.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- الحصص المباشرة (مدرس): بيحط لينك Zoom/Meet وميعاد، والطلاب بيشوفوها وبتظهر في الجرس ---------- */
 export function liveRowsHtml(list, nowMs) {
@@ -37,7 +38,7 @@ export async function mountTeacherLive(anchor) {
         } catch (e) { ev.currentTarget.disabled = false; msg("معرفتش أحفظ الحصة: " + ((e && e.message) || e)); }
       };
       box.querySelectorAll("[data-ld]").forEach((b) => b.onclick = async () => {
-        if (!confirm("مسح الحصة؟")) return;
+        if (!await confirmDialog("مسح الحصة؟")) return;
         try { await deleteLiveClass(b.dataset.ld); list = await listLiveOfTeacher(fbUser.uid); draw(); } catch (e) { msg("فشل المسح."); }
       });
     };

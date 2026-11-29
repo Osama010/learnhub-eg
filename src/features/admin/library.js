@@ -3,7 +3,7 @@ import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
 import { adminCache, adminLayout, adminLoad, myAdminAccess } from "./shell.js";
 import { canDo } from "../../domain/permissions.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { useCases } from "../../main/compose.js";
 import { blankLibForm, libFormFrom, libItemDoc, validateLibForm } from "./library.presenter.js";
 
@@ -58,11 +58,11 @@ async function adminSaveLibrary() {
 async function adminDeleteLibrary(id) {
   if (!canDo(myAdminAccess(), "content_manage")) { showToast("مش عندك صلاحية المواد والمكتبة."); return; }
   const it = (adminCache.library || []).find((x) => x.id === id);
-  if (!confirm(`حذف "${(it && it.title) || "المحتوى"}" من المكتبة؟`)) return;
+  if (!await confirmDialog(`حذف "${(it && it.title) || "المحتوى"}" من المكتبة؟`)) return;
   try {
     await useCases.deleteLibraryItem(id);
     if (libForm && libForm.id === id) libForm = emptyLibForm();
     await adminLoad();
     adminLibrary();
-  } catch (e) { alert("مشكلة في الحذف: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة في الحذف: " + (e.message || e)); }
 }

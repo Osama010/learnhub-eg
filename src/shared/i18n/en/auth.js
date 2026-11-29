@@ -1,4 +1,10 @@
 export const EN_AUTH = {
+"راجِع الحقول المعلّمة بالأحمر.": "Check the fields marked in red.",
+"اكتب رقم الموبايل أو الإيميل والباسورد.": "Enter your mobile number or email, and password.",
+"اكتب رقم الموبايل أو الإيميل الأول وبعدين اضغط نسيت الباسورد.": "Enter your mobile number or email first, then tap Forgot password.",
+"اكتب رقم الموبايل أو الإيميل.": "Enter your mobile number or email.",
+"اكتب الإيميل.": "Enter your email.",
+"اكتب الباسورد.": "Enter your password.",
 "رقم موبايلك — ده اللي هتدخل بيه": "Your mobile number (this is what you sign in with)",
 "الباسورد (6 أحرف أو أرقام على الأقل)": "Password (at least 6 characters or digits)",
 "اختار باسورد": "Choose a password",
@@ -325,5 +331,7 @@ export const EN_AUTH = {
 "يقفل": "Closes",
 "كامل": "Full",
 "إرسال الطلب": "Send request",
-"مشكلة في إرسال الطلب:": "Problem sending the request:"
+"مشكلة في إرسال الطلب:": "Problem sending the request:",
+"النت ضعيف دلوقتي وممكن الطلب مكملش. جرّب تاني بنفس الرقم والباسورد — لو الحساب اتعمل في المحاولة اللي فاتت هنكمّل عليه تلقائيًا": "The connection is weak and the request may not have finished. Try again with the same number and password — if the account was created last time we will continue on it automatically",
+"اكتب اسمك كامل (3 حروف على الأقل) — القواعد بترفض الأسماء الأقصر": "Type your full name (at least 3 letters) — shorter names are rejected",
 };

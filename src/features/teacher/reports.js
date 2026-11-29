@@ -9,6 +9,7 @@ import { bailIfSignedOut } from "../../shared/toast.js";
 import { GRADES, gradesOfStage } from "../../domain/student.js";
 import { STAGE_NAMES } from "./lessons.presenter.js";
 import { TREP_TYPES, buildReportModel, reportCsv } from "./reports.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- تقارير المدرس ---------- */
 let trepState = { type: "students", stage: "", grade: "", quizId: "", examId: "" };
@@ -22,7 +23,7 @@ function buildTeacherReport() {
 function teacherPrintReport() {
   const rep = buildTeacherReport();
   const w = window.open("", "_blank");
-  if (!w) { alert("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
+  if (!w) { alertDialog("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
   const escP = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   w.document.write(T("teacher.teacherPrintReport", { escP, fbProfile, rep }));
   w.document.close();

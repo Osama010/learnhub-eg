@@ -14,9 +14,11 @@
 <!-- @@ teacher.gradeSelectHtml | STAGE_NAMES,esc,gradesOfStage,id,stage,val -->
 <select id="${id}" class="inp"><option value="">كل صفوف المرحلة ${esc(STAGE_NAMES[stage] || stage || "")}</option>${gradesOfStage(stage).map((g) => `<option value="${esc(g)}" ${val === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>
 <!-- @@ teacher.gradeFilterRowHtml | attr,current,esc,gradesOfStage,stage -->
-<div class="btnrow u-mb10px">
-    <button type="button" class="btn sm ${!current ? "" : "ghost"}" data-${attr}="">كل الصفوف</button>
-    ${gradesOfStage(stage).map((g) => `<button type="button" class="btn sm ${current === g ? "" : "ghost"}" data-${attr}="${esc(g)}">${esc(g.replace("الصف ", ""))}</button>`).join("")}
+<div class="filters u-mb10px">
+    <select id="gf-sel" data-gfsel="${attr}" aria-label="فلتر الصف الدراسي">
+      <option value="">كل الصفوف</option>
+      ${gradesOfStage(stage).map((g) => `<option value="${esc(g)}" ${current === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
+    </select>
   </div>
 <!-- @@ teacher.quizBuilderHtml |  -->
 <p class="muted u-fs13px">مفيش أسئلة لسه — دوس "+ إضافة سؤال" تحت عشان تضيف أول سؤال. تقدر تضيف أي عدد أسئلة وبأنواع مختلفة، والتصحيح آلي لكل الأنواع.</p>
@@ -36,7 +38,7 @@
           <input type="text" class="inp" placeholder="العنصر" data-${p}qpa="${i}-${j}" value="${esc(pr.a || "")}">
           <span class="muted">↔</span>
           <input type="text" class="inp" placeholder="ما يناسبه" data-${p}qpb="${i}-${j}" value="${esc(pr.b || "")}">
-          ${(q.pairs || []).length > 2 ? `<button type="button" class="btn sm red" data-${p}qpd="${i}-${j}">×</button>` : ""}
+          ${(q.pairs || []).length > 2 ? `<button type="button" class="btn sm red" data-${p}qpd="${i}-${j}">حذف الزوج</button>` : ""}
         </div>
 <!-- @@ teacher.quizBuilderHtml_6 | i,p -->
 <div class="btnrow u-mt8px"><button type="button" class="btn sm ghost" data-${p}qadd="${i}">+ زوج توصيل</button></div>
@@ -167,7 +169,8 @@
               <div class="muted u-fs12px-m4px0">${at.length ? `${at.length} محاولة · المتوسط ${avg}%` : "مفيش محاولات لسه"}</div>
               <div class="btnrow">
                 <button type="button" class="btn sm ghost" data-qres="${q.id}">النتائج</button>
-                ${termWritable(q) ? `<button type="button" class="btn sm ghost" data-qedit="${q.id}">تعديل</button>
+                ${termWritable(q) ? `<button type="button" class="btn sm ghost" data-qcopy="${q.id}">نسخ لصف تاني</button>
+                <button type="button" class="btn sm ghost" data-qedit="${q.id}">تعديل</button>
                 <button type="button" class="btn sm red" data-qdel="${q.id}">حذف</button>` : termRoChip(q)}
               </div>
               ${quizResultsOpenFor === q.id ? quizResultsHtml(q) : ""}

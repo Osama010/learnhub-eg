@@ -2,6 +2,7 @@ import { signOut } from "../core/session.js";
 import { T } from "../core/templates.js";
 import { esc } from "../core/utils.js";
 import { LOGO_ICON_SVG } from "./topbar.js";
+import { mountQuickSearch } from "./quick-search.js";
 
 /* ---------- الوضع النهاري/الليلي: تلقائي (حسب الجهاز) أو اختيار يدوي محفوظ على الجهاز ---------- */
 const THEME_KEY = "stTheme"; // auto | light | dark
@@ -41,6 +42,7 @@ export function platNavHtml(name, avatarUrl, profileHash) {
 }
 
 export function bindPlatNav() {
+  try { mountQuickSearch(); } catch (_) {}
   // زرار الاسم/الصورة يفتح ويقفل قايمة الحساب
   document.querySelectorAll(".pnav [data-medrop]").forEach((b) => b.onclick = (e) => {
     if (e && e.stopPropagation) e.stopPropagation();

@@ -10,7 +10,7 @@ import { emptyLessonForm, emptyQuizForm, lsMsg, quizAttemptsFor, renderTeacherLe
 import { saveToBank } from "./question-bank.js";
 import { PDF_MAX_BYTES, fileToChunks, mountLessonMedia } from "../../shared/lesson-media.js";
 import { termWritable } from "../../shared/terms.js";
-import { showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, showToast  } from "../../shared/toast.js";
 import { createLesson, deleteLesson, deleteLessonFileChunks, deleteLessonMedia, getLesson, saveLessonFileChunk, saveLessonMedia, setLessonPinned, updateLesson } from "../../main/data.js";
 import { deleteQuiz, listQuizzesOfLesson, saveQuiz } from "../../main/data.js";
 import { fmtTs } from "../../domain/format.js";
@@ -125,13 +125,13 @@ export async function teacherSaveQuiz(stage) {
 export async function teacherDeleteQuiz(id, stage) {
   const q = lessonsState.quizzes.find((x) => x.id === id);
   if (q && !termWritable(q)) return showToast("ده محتوى ترم منتهي — للقراءة بس.", "bad");
-  if (!confirm(`متأكد إنك عايز تحذف الكويز "${q ? q.title : ""}"؟`)) return;
+  if (!await confirmDialog(`متأكد إنك عايز تحذف الكويز "${q ? q.title : ""}"؟`)) return;
   try {
     await deleteQuiz(id);
     if (lessonsState.quizForm && lessonsState.quizForm.id === id) { lessonsState.quizForm = emptyQuizForm(); lessonsState.quizFormOpen = false; }
     if (lessonsState.quizResultsOpenFor === id) lessonsState.quizResultsOpenFor = null;
     await renderTeacherLessons(stage);
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 /* تثبيت/إلغاء تثبيت درس: المثبت يطلع فوق قسم مادته عند الطلاب (مراجعة قبل الامتحان مثلاً) */
@@ -143,14 +143,14 @@ export async function teacherTogglePin(id, stage) {
     await setLessonPinned(id, !l.pinned);
     showToast(l.pinned ? "اتلغى تثبيت الدرس." : "الدرس اتثبت — هيظهر الأول عند طلابك في قسم المادة.", "good");
     await renderTeacherLessons(stage);
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 export async function teacherDeleteLesson(id, stage) {
   const l = lessonsState.lessons.find((x) => x.id === id);
   if (l && !termWritable(l)) return showToast("ده محتوى ترم منتهي — للقراءة بس.", "bad");
   const linked = lessonsState.quizzes.filter((q) => q.lessonId === id);
-  if (!confirm(lessonDeleteConfirm(l, linked.length))) return;
+  if (!await confirmDialog(lessonDeleteConfirm(l, linked.length))) return;
   try {
     // نمسح الوسائط الأول (best effort) لأن القواعد محتاجة الدرس موجود
     await deleteLessonMedia(id);
@@ -158,5 +158,5 @@ export async function teacherDeleteLesson(id, stage) {
     for (const q of linked) await deleteQuiz(q.id);
     if (lessonsState.lessonForm && lessonsState.lessonForm.id === id) { lessonsState.lessonForm = emptyLessonForm(); lessonsState.lessonFormOpen = false; }
     await renderTeacherLessons(stage);
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }

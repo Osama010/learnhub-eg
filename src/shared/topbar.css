@@ -74,3 +74,48 @@ html[dir="ltr"] .card-sub[style*="border-right"] { border-right: 0 !important; b
 html[dir="ltr"] [style*="margin-left:6px"], html[dir="ltr"] [style*="margin-left:8px"] { margin-left: 0 !important; margin-right: 6px; }
 html[dir="ltr"] td, html[dir="ltr"] th { text-align: left; }
 html[dir="ltr"] .tab, html[dir="ltr"] .tabs { direction: ltr; }
+
+/* ---------- البحث السريع في الشريط العلوي (19) ---------- */
+.pnav .qs { position: relative; display: flex; align-items: center; flex: 1; max-width: 320px; margin: 0 6px; }
+.pnav .qs-btn { display: none; background: none; border: 0; cursor: pointer; font-size: 17px; padding: 4px 6px; border-radius: 8px; line-height: 1; }
+.pnav .qs-btn:hover { background: var(--primary-soft); }
+.pnav .qs-in {
+  width: 100%; font-family: inherit; font-size: 13px; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg, #f6f8fa); color: var(--text);
+}
+.pnav .qs-in:focus { outline: none; border-color: var(--primary); background: var(--card); box-shadow: 0 0 0 3px var(--primary-soft); }
+.qs-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; left: 0; min-width: 260px; z-index: 200;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(47,58,69,.16);
+  padding: 6px; max-height: 60vh; overflow-y: auto;
+}
+.qs-item {
+  display: flex; align-items: center; gap: 9px; width: 100%; text-align: right;
+  background: none; border: 0; cursor: pointer; font-family: inherit; padding: 8px 9px; border-radius: 9px;
+}
+.qs-item:hover, .qs-item:focus { background: var(--primary-soft); }
+.qs-ic { font-size: 16px; flex: 0 0 auto; }
+.qs-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.qs-tx b { font-size: 13px; font-weight: 800; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-tx span { font-size: 11.5px; color: var(--muted); }
+.qs-empty { padding: 12px 10px; font-size: 12.5px; color: var(--muted); text-align: center; }
+@media (max-width: 700px) {
+  .pnav .qs { flex: 0 0 auto; max-width: none; margin: 0; }
+  .pnav .qs-btn { display: inline-block; }
+  .pnav .qs-in { display: none; }
+  .pnav .qs.qs-open { position: absolute; right: 8px; left: 8px; top: 6px; z-index: 120; max-width: none; }
+  .pnav .qs.qs-open .qs-in { display: block; }
+  .pnav .qs.qs-open .qs-btn { display: none; }
+  .pnav .qs.qs-open .qs-panel { left: 0; right: 0; }
+}
+
+/* ---------- البحث داخل الشاشة نفسها (نطاق محدد) ---------- */
+.qs-inline { max-width: 1100px; margin: 10px auto 0; padding: 0 14px; position: relative; z-index: 60; }
+.qs-inline .qsi-wrap { position: relative; display: flex; align-items: center; }
+.qs-inline .qsi-ic { position: absolute; inset-inline-start: 14px; font-size: 15px; opacity: .55; pointer-events: none; line-height: 1; }
+.qs-inline input {
+  width: 100%; font-family: inherit; font-size: 14.5px; padding: 12px 42px 12px 16px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: var(--card); color: var(--text); box-shadow: 0 2px 10px rgba(15,23,42,.05);
+}
+.qs-inline input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.qs-inline .qs-panel { position: absolute; top: calc(100% + 8px); right: 0; left: 0; }

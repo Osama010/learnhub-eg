@@ -3,8 +3,22 @@ import { publicPageModel } from "../../domain/teacher-page.js";
 import { listApprovedReviews, getTeacherPublic } from "../../main/data.js";
 import { reviewSummary, starsText } from "../../domain/reviews.js";
 import { closing } from "../../shared/common.js";
+import { themeCycle, themeIcon } from "../../shared/theme.js";
+import { LOGO_FULL_SVG } from "../../shared/topbar.js";
 
 /* ---------- صفحة المدرس العامة (#/t/ID) ولينك الدعوة (#/join/ID) ---------- مفتوحة من غير تسجيل دخول. */
+/* صفحة "مش متاحة": نفس هوية باقي المنصة (لوجو + زرار الوضع) وطريق رجوع واضح، بدل كارت عاري في نص الشاشة */
+function unavailableHtml() {
+  return '<div class="loginwrap">'
+    + '<button type="button" class="themebtn u-posifixed-top14px-left14px-zind60" data-themebtn title="الوضع: تلقائي ← نهاري ← ليلي">' + themeIcon() + '</button>'
+    + '<div class="hero">' + LOGO_FULL_SVG + '</div>'
+    + '<div class="card center u-mw520px-m14pxauto0"><h2>الصفحة دي مش متاحة</h2><p class="muted">ممكن المدرس لسه ما فعّلهاش.</p>'
+    + '<div class="btnrow u-justcenter-mt12px"><a class="btn" href="#/">الصفحة الرئيسية</a></div></div>'
+    + closing() + '</div>';
+}
+function bindUnavailableTheme() {
+  try { document.querySelectorAll("[data-themebtn]").forEach((b) => b.onclick = () => themeCycle()); } catch (_) {}
+}
 export function pageHtml(m) {
   const stat = (n, l) => '<div><b style="display:block;font-size:24px;color:var(--primary-dark);">' + n + '</b><span class="muted u-fs125px">' + l + "</span></div>";
   return '<div style="max-width:560px;margin:0 auto;padding:16px;">'
@@ -26,11 +40,11 @@ export async function renderTeacherPage(id) {
   app.innerHTML = '<div class="spin">بنحمّل الصفحة...</div>';
   try {
     const m = publicPageModel(await getTeacherPublic(id));
-    if (!m) { app.innerHTML = '<div style="max-width:520px;margin:40px auto;padding:16px;"><div class="card center"><h2>الصفحة دي مش متاحة</h2><p class="muted">ممكن المدرس لسه ما فعّلهاش.</p><a class="btn" href="#/login">الرئيسية</a></div></div>'; return; }
+    if (!m) { app.innerHTML = unavailableHtml(); bindUnavailableTheme(); return; }
     app.innerHTML = pageHtml(m) + '<div id="tp-reviews"></div>' + closing();
     listApprovedReviews(id).then((l) => { const h = document.getElementById("tp-reviews"); if (h) h.innerHTML = reviewsHtml(l); }).catch(() => {});
     try { document.title = m.name + " | المستر"; } catch (_) {}
-  } catch (e) { app.innerHTML = '<div style="max-width:520px;margin:40px auto;padding:16px;"><div class="card center"><p class="msg bad">معرفتش أفتح الصفحة. جرّب تاني.</p></div></div>'; }
+  } catch (e) { app.innerHTML = '<div class="loginwrap"><div class="card center u-mw520px-m60pxauto"><p class="msg bad">معرفتش أفتح الصفحة. جرّب تاني.</p><div class="btnrow u-justcenter-mt12px"><a class="btn ghost" href="#/">الصفحة الرئيسية</a></div></div>' + closing() + '</div>'; }
   window.scrollTo(0, 0);
 }
 /** لينك الدعوة: بيختار المدرس مسبقًا في التسجيل (نفس آلية كارت المدرس في الهبوط). */

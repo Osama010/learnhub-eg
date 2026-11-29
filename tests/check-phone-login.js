@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, "..");
   const { memoryRepositories } = await import(root + "/src/infrastructure/memory/repositories.js");
   const { presentRegistration } = await import(root + "/src/features/auth/register.presenter.js");
   const { studentGateView } = await import(root + "/src/features/student/gate.presenter.js");
-  const { roleFromRecords } = await import(root + "/src/domain/role.js");
+  const { roleFromRecords, authEventKind } = await import(root + "/src/domain/role.js");
 
   // ---- الدومين
   ok(D.phoneToAuthEmail("01012345678") === "01012345678@phone.elmestar.app" && D.phoneToAuthEmail("01012345678", 2) === "01012345678+2@phone.elmestar.app", "phone → email + rotation alias");
@@ -19,13 +19,15 @@ const root = path.resolve(__dirname, "..");
   // ---- presenters
   const good = { name: "طالب جديد", phone: "01012345678", grade: "g", parentPhone: "01098765432", password: "secret1", password2: "secret1", teacherIds: ["t1"] };
   ok(presentRegistration(good).values.phone === "01012345678" && !("email" in presentRegistration(good).values) && !("pin" in presentRegistration(good).values), "signup has no email/PIN");
-  for (const [over, why] of [[{ name: "" }, "name"], [{ phone: "123" }, "phone"], [{ grade: "" }, "grade"], [{ parentPhone: "" }, "parent"], [{ parentPhone: "01012345678" }, "same phone"], [{ password: "123", password2: "123" }, "short pw"], [{ password2: "x" }, "mismatch"], [{ teacherIds: [] }, "teacher"]]) ok(presentRegistration({ ...good, ...over }).error, "signup rejects " + why);
+  for (const [over, why] of [[{ name: "" }, "name"], [{ name: "اب" }, "short name (<3)"], [{ phone: "123" }, "phone"], [{ grade: "" }, "grade"], [{ parentPhone: "" }, "parent"], [{ parentPhone: "01012345678" }, "same phone"], [{ password: "123", password2: "123" }, "short pw"], [{ password2: "x" }, "mismatch"], [{ teacherIds: [] }, "teacher"]]) ok(presentRegistration({ ...good, ...over }).error, "signup rejects " + why);
+  ok(!presentRegistration({ ...good, name: "احمد" }).error, "signup accepts a 3-letter name (rules minimum)");
+  ok(authEventKind(undefined, "u1") === "init" && authEventKind("u1", "u1") === "refresh" && authEventKind("u1", "u2") === "switch" && authEventKind("u1", null) === "switch", "authEventKind: init / token-refresh / sign-out-or-switch");
   ok(studentGateView({ role: "student", profile: { mustChangePassword: true, parentPhone: "0101" } }).view === "force-password", "gate: temp password forces change first");
   ok(studentGateView({ role: "student", profile: { mustChangePassword: false, parentPhone: "0101" } }).view === "dashboard" && studentGateView({ role: "blocked", profile: { status: "pending" } }).view === "blocked", "gate: normal + pending");
   ok(roleFromRecords({ uid: "newUid", student: { status: "approved", name: "x" }, studentId: "origSid" }).profile.id === "origSid", "role: rotated account profile id is the original student doc id");
 
   // ---- use cases
-  let seq = 0; const temps = ["111111", "222222", "333333", "444444"];
+  let seq = 0; const temps = ["111111", "222222", "333333", "444444", "555555", "666666", "777777"];
   const { repos, db, log } = memoryRepositories();
   const uc = createUseCases({ ...repos, hashPin: async (t) => t, hashPinV2: async (p, s) => s + p, newSalt: () => "s", tempPass: () => temps[seq++] });
 
@@ -85,6 +87,20 @@ const root = path.resolve(__dirname, "..");
     { line: 4, name: "منى تانية", email: "", grade: "g", phone: "01011112222", parentPhone: "" },
   ], { sleep: async () => {}, gapMs: 0 });
   ok(imp[0].status === "created" && imp[0].tempPassword === "444444" && imp[1].status === "created" && imp[1].emailSent === true && !imp[1].tempPassword && imp[2].status === "existing", "import: phone rows get temp passwords, email-only rows keep the legacy flow, duplicates reported");
+
+  // كله-يا-كله: فشل الدفعة بعد إنشاء الحساب → الحساب اليتيم بيتمسح تلقائيًا
+  db.failLink = true;
+  await rej(uc.addStudentByTeacherPhone({ teacherId: "t1", name: "طالب حظه وحش", phone: "01099998888", grade: "g" }), (e) => e.code === "orphan" && e.cleaned === true, "batch failure after auth creation rejects with orphan+cleaned");
+  ok(!db.authUsers.has("01099998888@phone.elmestar.app") && db.deleteCalls.includes("01099998888@phone.elmestar.app"), "orphan auth account deleted, nothing left behind");
+  ok(![...db.students.values()].some((s) => s.phone === "01099998888") && !db.phoneIndex.has("01099998888"), "no partial student doc or index after the failed step");
+  db.failLink = false;
+
+  // كله-يا-كله: فشل التدوير بعد إنشاء الحساب الجديد → الحساب الجديد بيتمسح والقديم يفضل شغال
+  db.failRotate = true;
+  await rej(uc.resetStudentTempPassword({ id: r1.uid, ...db.students.get(r1.uid) }), (e) => e.code === "orphan" && e.cleaned === true, "rotation failure rejects with orphan+cleaned");
+  ok(!db.authUsers.has("01011112222+3@phone.elmestar.app"), "failed-rotation account removed, phone stays on the current account");
+  ok(await uc.resolveStudentLoginEmail("01011112222") === "01011112222+2@phone.elmestar.app", "login still resolves to the pre-reset account");
+  db.failRotate = false;
 
   // الحذف
   await uc.deleteStudentEverywhere({ id: r1.uid, ...db.students.get(r1.uid) });

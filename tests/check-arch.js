@@ -110,6 +110,13 @@ const root = path.resolve(SRC, "..");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const shell = JSON.parse(sw.match(/const SHELL = (\[[\s\S]*?\]);/)[1]);
 for (const p of shell) if (p !== "./" && !p.endsWith("/") && !fs.existsSync(path.join(root, p))) { console.log("FAIL: sw.js lists a missing file: " + p); bad++; }
-for (const f of walk(SRC)) { const r = "./" + path.relative(root, f).replace(/\\/g, "/"); if (!shell.includes(r)) { console.log("FAIL: sw.js SHELL is missing " + r); bad++; } }
+const bundled = fs.existsSync(path.join(root, "bundle/manifest.json"));
+if (bundled) {
+  // الوضع المجمّع: الشظايا هي اللي لازم تتخزن مسبقًا، وموديولات src تفضل خارج الكاش (عدا theme-init.js)
+  for (const f of walk(path.join(root, "bundle"))) { const r = "./" + path.relative(root, f).replace(/\\/g, "/"); if (!shell.includes(r)) { console.log("FAIL: sw.js SHELL is missing " + r); bad++; } }
+  for (const f of walk(SRC)) { const r = "./" + path.relative(root, f).replace(/\\/g, "/"); if (r.endsWith(".js") && r !== "./src/theme-init.js") { if (shell.includes(r)) { console.log("FAIL: bundled mode precaches source module " + r); bad++; } continue; } if (!shell.includes(r)) { console.log("FAIL: sw.js SHELL is missing " + r); bad++; } }
+} else {
+  for (const f of walk(SRC)) { const r = "./" + path.relative(root, f).replace(/\\/g, "/"); if (!shell.includes(r)) { console.log("FAIL: sw.js SHELL is missing " + r); bad++; } }
+}
 console.log(bad ? "ARCH FAILS: " + bad : "ARCH OK: domain is pure, infrastructure only depends inward, no direct Firebase outside infrastructure/firebase");
 process.exit(bad ? 1 : 0);

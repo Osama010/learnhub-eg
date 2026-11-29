@@ -2,7 +2,7 @@ import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
 import { adminCache, adminLayout, myAdminAccess } from "./shell.js";
 import { canDo } from "../../domain/permissions.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { teacherStagesText } from "./subjects.js";
 import { STAGES } from "./subjects.presenter.js";
 import { downloadBlob } from "../../shared/common.js";
@@ -65,7 +65,7 @@ export function adminReports() {
 function printReport() {
   const rep = buildReport();
   const w = window.open("", "_blank");
-  if (!w) { alert("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
+  if (!w) { alertDialog("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
   const escP = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   w.document.write(T("admin.printReport", { escP, rep }));
   w.document.close();

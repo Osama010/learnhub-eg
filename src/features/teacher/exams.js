@@ -5,7 +5,7 @@ import { lateStudentsHtml } from "./late-students.js";
 import { emptyExamForm, renderTeacherLessons, lessonsState } from "./lessons.js";
 import { saveToBank } from "./question-bank.js";
 import { termWritable } from "../../shared/terms.js";
-import { showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, showToast  } from "../../shared/toast.js";
 import { deleteExam, saveExam, setExamClosed } from "../../main/data.js";
 import { fmtTs } from "../../domain/format.js";
 import { toStoredTime } from "../../main/data.js";
@@ -56,17 +56,17 @@ export async function teacherToggleExam(id, stage) {
   try {
     await setExamClosed(id, !e.closed);
     await renderTeacherLessons(stage);
-  } catch (err) { alert("مشكلة: " + (err.message || err)); }
+  } catch (err) { await alertDialog("مشكلة: " + (err.message || err)); }
 }
 
 export async function teacherDeleteExam(id, stage) {
   const e = lessonsState.exams.find((x) => x.id === id);
   if (e && !termWritable(e)) return showToast("ده محتوى ترم منتهي — للقراءة بس.", "bad");
-  if (!confirm(`متأكد إنك عايز تحذف الامتحان "${e ? e.title : ""}"؟`)) return;
+  if (!await confirmDialog(`متأكد إنك عايز تحذف الامتحان "${e ? e.title : ""}"؟`)) return;
   try {
     await deleteExam(id);
     if (lessonsState.examForm && lessonsState.examForm.id === id) lessonsState.examForm = emptyExamForm();
     if (lessonsState.examResultsOpenFor === id) lessonsState.examResultsOpenFor = null;
     await renderTeacherLessons(stage);
-  } catch (err) { alert("مشكلة: " + (err.message || err)); }
+  } catch (err) { await alertDialog("مشكلة: " + (err.message || err)); }
 }

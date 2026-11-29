@@ -278,6 +278,9 @@ const root = path.resolve(__dirname, "..");
     ops.length = 0;
     const mgp = await AU.createManagedAuthUserWithPassword("01012345678@phone.elmestar.app", "123456");
     ok(mgp.uid === "sec-01012345678@phone.elmestar.app" && !ops.some((o) => o[0] === "resetEmail") && ops.some((o) => o[0] === "secSignOut") && ops.some((o) => o[0] === "appDeleted"), "createManagedAuthUserWithPassword: باسورد مؤقت محدد + من غير إيميل");
+    ops.length = 0;
+    const del = await AU.deleteManagedAuthUser("01012345678@phone.elmestar.app", "123456");
+    ok(del === true && ops.some((o) => o[0] === "userDeleted" && o[1] === "01012345678@phone.elmestar.app") && ops.some((o) => o[0] === "appDeleted"), "deleteManagedAuthUser: دخول بالباسورد المؤقت + مسح + قفل التطبيق الثانوي");
     const gp = AU.newGoogleProvider(); ok(gp.params.prompt === "select_account", "newGoogleProvider");
   }
   // ---- أسئلة الدروس

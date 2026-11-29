@@ -7,6 +7,7 @@ import { weakAreas } from "../../domain/weak-points.js";
 import { deleteParentView, findParentViewOf, saveParentView } from "../../main/data.js";
 import { initUserState, usGet, usSet } from "../../shared/user-state.js";
 import { sVisible, sWatchedSet, studentData } from "./shell.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- وضع ولي الأمر ----------
    الطالب بيعمل لينك سرّي (كود عشوائي طويل). ولي الأمر بيفتحه من غير حساب ويشوف ملخص تقدّم الطالب للقراءة بس.
@@ -57,7 +58,7 @@ export async function mountParentCard(anchor) {
       const cp = box.querySelector("#pm-copy");
       if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(parentLink(base(), code)); msg("اتنسخ ✅", true); } catch (_) { box.querySelector("#pm-link").select(); msg("انسخه من الخانة."); } };
       const off = box.querySelector("#pm-off");
-      if (off) off.onclick = async () => { if (!confirm("إيقاف اللينك؟ ولي الأمر مش هيقدر يفتحه تاني.")) return; off.disabled = true; try { await deleteParentView(code); usSet("parentCode", ""); code = ""; draw(); } catch (e) { off.disabled = false; msg("معرفتش أوقفه. جرّب تاني."); } };
+      if (off) off.onclick = async () => { if (!await confirmDialog("إيقاف اللينك؟ ولي الأمر مش هيقدر يفتحه تاني.")) return; off.disabled = true; try { await deleteParentView(code); usSet("parentCode", ""); code = ""; draw(); } catch (e) { off.disabled = false; msg("معرفتش أوقفه. جرّب تاني."); } };
     };
     draw();
     if (code) sync(code);

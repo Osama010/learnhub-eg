@@ -37,7 +37,10 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m);
   ok(cov.pct >= 88, "coverage >= 88%");
   // مفاتيح مجدولة لازم تتحمّل: كل ملفات i18n في sw
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
-  ["src/shared/i18n.js", "src/shared/i18n-en.js", "src/shared/lang-sync.js", "src/domain/i18n.js"].forEach((f) => ok(sw.includes("./" + f), "sw has " + f));
+  // ملفات اللغة متخزنة مسبقًا في sw — في الوضع المجمّع هي جوه الحزمة بدل ملفاتها المنفصلة
+  if (!fs.existsSync(path.join(root, "bundle/manifest.json"))) {
+    ["src/shared/i18n.js", "src/shared/i18n-en.js", "src/shared/lang-sync.js", "src/domain/i18n.js"].forEach((f) => ok(sw.includes("./" + f), "sw has " + f));
+  }
   const rules = fs.readFileSync(path.join(root, "docs/firestore.rules"), "utf8");
   ok(rules.includes("'lang'") && /get\('lang'/.test(rules), "rules allow lang");
   const us = await import(path.join(root, "src/domain/user-state.js"));

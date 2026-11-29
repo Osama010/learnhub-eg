@@ -1,4 +1,5 @@
-import { fbProfile, fbRole, set_fbRole, signOut } from "../../core/session.js";
+import { fbProfile, fbRole, fbUser, set_fbRole, signOut, resolveRole } from "../../core/session.js";
+import { route } from "../../core/router.js";
 import { T } from "../../core/templates.js";
 import { app } from "../../core/utils.js";
 import { closing } from "../../shared/common.js";
@@ -35,6 +36,11 @@ export async function renderStudentHome() {
     }
     app.innerHTML = T("student.renderStudentHome", { closing, esc, isSus, st, waContacts });
     document.getElementById("so").onclick = signOut;
+    const rc = document.getElementById("recheck");
+    if (rc) rc.onclick = async () => {
+      rc.disabled = true; rc.textContent = "بنحدّث...";
+      try { await resolveRole(fbUser); route(); } catch (_) { rc.disabled = false; rc.textContent = "🔄 المدرس فعّلني، حدّث الحالة"; }
+    };
     return;
   }
   if (gate.view === "unknown") {

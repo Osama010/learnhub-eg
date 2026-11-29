@@ -13,6 +13,7 @@ import { gradesOfStage } from "../../domain/student.js";
 import { termName } from "../../domain/term.js";
 import { anExportRows } from "../../domain/reporting.js";
 import { analyticsCsv, buildAnalyticsModel } from "./analytics.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ======================= داشبورد التحليل للمدرس ======================= */
 let tanState = { grade: "", days: 30, term: 0 };
@@ -39,7 +40,7 @@ function teacherAnalyticsExport(kind, m) {
 }
 function teacherAnalyticsPrint(m) {
   const w = window.open("", "_blank");
-  if (!w) { alert("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
+  if (!w) { alertDialog("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
   const escP = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   w.document.write(T("teacher.teacherAnalyticsPrint", { anDashHtml, escP, fbProfile, m, tanState }));
   w.document.close();

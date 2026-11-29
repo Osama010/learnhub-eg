@@ -12,6 +12,7 @@ import { showToast } from "../../shared/toast.js";
 import { LOGO_FULL_SVG } from "../../shared/topbar.js";
 import { getLookup } from "../../main/data.js";
 import { LOGIN_MSG, LOGIN_ROLES, roleMismatchMessage } from "./login.presenter.js";
+import { clearFieldErrors, showFieldErrors } from "../../shared/form-errors.js";
 import { isPhoneAuthEmail } from "../../domain/student.js";
 import { useCases } from "../../main/compose.js";
 import { getAdmin } from "../../main/data.js";
@@ -34,6 +35,7 @@ export function renderLogin() {
     b.onclick = () => {
       loginRole = b.dataset.role;
       document.querySelectorAll(".rolecard").forEach((x) => x.classList.toggle("active", x === b));
+      clearLoginFeedback();
       renderLoginForm();
     };
   });
@@ -61,6 +63,7 @@ export function openLoginModal(role) {
   ov.querySelectorAll(".lgm-tab").forEach((b) => b.onclick = () => {
     loginRole = b.dataset.role;
     ov.querySelectorAll(".lgm-tab").forEach((x) => x.classList.toggle("active", x === b));
+    clearLoginFeedback();
     renderLoginForm(); paint();
   });
   ov.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (a) closeLoginModal(); });
@@ -89,7 +92,7 @@ function renderLoginForm() {
    ولو طالب قديم بإيميل نبعتله إيميل إعادة الضبط العادي. */
 async function doStudentForgot() {
   const raw = document.getElementById("li-email").value.trim();
-  if (!raw) return loginMsg(LOGIN_MSG.needEmailForReset);
+  if (!raw) return loginMsg(LOGIN_MSG.needIdForReset);
   if (!raw.includes("@")) return loginMsg("كلّم مدرسك على واتساب وهو هيولّدلك باسورد مؤقت جديد من صفحة طلابه.", true);
   return doAdminForgot();
 }
@@ -108,7 +111,13 @@ async function doAdminForgot() {
 function loginMsg(t, good) {
   const m = document.getElementById("login-msg");
   if (m) { m.textContent = t || ""; m.className = "msg " + (good ? "good" : "bad"); }
-  if (t) showToast(t, good ? "good" : "bad");
+  if (t) { clearFieldErrors(); showToast(t, good ? "good" : "bad"); }
+}
+/* تنضيف كل آثار رسالة سابقة (سطر + حوار + تعليم حقول) — بتتنادى عند تبديل التاب/الدور */
+function clearLoginFeedback() {
+  loginMsg("");
+  clearFieldErrors();
+  try { document.querySelectorAll(".toastwrap").forEach((w) => w.remove()); } catch (_) {}
 }
 
 /* ربط الحساب وتنضيف الفهرس بقوا use cases (application/usecases.js). الدالة دي متصدّرة لشاشة أول دخول. */
@@ -119,8 +128,18 @@ const tryRelinkStudent = (email, user) => useCases.relinkStudent(email, user);
 async function doLogin(expectedRole) {
   let email = document.getElementById("li-email").value.trim();
   const pass = document.getElementById("li-pass").value;
-  if (!email || !pass) return loginMsg(LOGIN_MSG.needCredentials);
+  if (!email || !pass) {
+    // نقص في البيانات: تعليم الحقول الناقصة تحت كل حقل، من غير حوار بيسد الشاشة
+    const errs = [];
+    if (!email) errs.push({ id: "li-email", msg: expectedRole === "student" ? "اكتب رقم الموبايل أو الإيميل." : "اكتب الإيميل." });
+    if (!pass) errs.push({ id: "li-pass", msg: "اكتب الباسورد." });
+    const m = document.getElementById("login-msg");
+    if (m) { m.textContent = expectedRole === "student" ? LOGIN_MSG.needCredentialsPhone : LOGIN_MSG.needCredentials; m.className = "msg bad"; }
+    showFieldErrors(errs);
+    return;
+  }
   loginMsg("");
+  clearFieldErrors();
   // الطالب بيدخل برقم موبايله أو بإيميله: الرقم بيتحلّ لإيميل الدخول الصناعي من الفهرس العام (مع لاحقة التدوير لو فيه)
   if (expectedRole === "student") {
     try { email = await useCases.resolveStudentLoginEmail(email); }

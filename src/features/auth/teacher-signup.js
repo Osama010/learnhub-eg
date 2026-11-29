@@ -7,11 +7,15 @@ import { themeCycle, themeIcon } from "../../shared/theme.js";
 import { LOGO_FULL_SVG } from "../../shared/topbar.js";
 import { createTeacherSignup, isTeacherEmailRegistered, serverNow } from "../../main/data.js";
 import { GRADES, gradesOfStage } from "../../domain/student.js";
-import { SIGNUP_STAGES, presentTeacherSignup, signupErrorMessage } from "./teacher-signup.presenter.js";
+import { SIGNUP_STAGES, presentTeacherSignupAll, signupErrorMessage } from "./teacher-signup.presenter.js";
+import { clearFieldErrors, showFieldErrors } from "../../shared/form-errors.js";
 
 /* ---------- طلب حساب مدرس (Controller): فورم عام من غير دخول، بيتبعت للأدمن يوافق عليه ---------- */
 const el = (id) => document.getElementById(id);
 function showMsg(t) { const m = el("ts-msg"); if (m) m.textContent = t || ""; }
+
+/* أسماء حقول البريزنتر ← عناصر الفورم */
+const TS_FIELDS = { name: "ts-name", email: "ts-email", phone: "ts-phone", subject: "ts-subject", grades: "ts-grades-box", bio: "ts-bio" };
 
 /** تحديث خانة "كل الصفوف" لكل مرحلة من حالة صفوفها. */
 function syncStageBoxes() {
@@ -41,14 +45,19 @@ export async function renderTeacherSignup() {
 async function doTeacherSignup() {
   const btn = el("ts-btn");
   try {
-    const r = presentTeacherSignup({
+    const r = presentTeacherSignupAll({
       name: el("ts-name").value, email: el("ts-email").value, phone: el("ts-phone").value,
       subject: el("ts-subject").value, bio: el("ts-bio").value, website: el("ts-website").value, promo: (el("ts-promo") || {}).value,
       grades: Array.from(document.querySelectorAll(".ts-grade:checked")).map((b) => b.value),
     });
     if (r.bot) { app.innerHTML = T("auth.doTeacherSignup", { closing }); return; }
-    if (r.error) return showMsg(r.error);
+    if (r.errors) {
+      showMsg("راجِع الحقول المعلّمة بالأحمر.");
+      showFieldErrors(r.errors.map((e) => ({ id: TS_FIELDS[e.f] || e.f, msg: e.msg, container: e.f === "grades" })));
+      return;
+    }
     showMsg("");
+    clearFieldErrors();
     btn.disabled = true;
     // الإيميل ده لو مدرس على المنصة فعلًا مفيش داعي للطلب (محاولة مش حرجة: لو القراءة فشلت بنكمّل)
     try {

@@ -113,7 +113,7 @@ function install() {
   const authObj = {
     currentUser: user, languageCode: "",
     sendPasswordResetEmail: async (e) => { ops.push(["resetEmail", e]); },
-    signInWithEmailAndPassword: async (e) => ({ user: { ...user, email: e } }),
+    signInWithEmailAndPassword: async (e) => ({ user: { ...user, email: e, delete: async () => { ops.push(["userDeleted", e]); } } }),
     signInWithPopup: async () => ({ user }), createUserWithEmailAndPassword: async (e) => ({ user: { ...user, email: e } }),
     signOut: async () => { ops.push(["signOut"]); }, onAuthStateChanged() {},
   };

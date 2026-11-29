@@ -1,5 +1,14 @@
 import { subInfo } from "./subscription.js";
 
+/* نوع إشعار تغيّر حالة الدخول: init = أول إشعار بعد فتح الصفحة (لازم يشتغل)،
+   refresh = نفس المستخدم (تجديد توكن تلقائي/الرجوع من تبويب تاني: تجاهل، وإلا بيتعمل رندر كامل يمسح الفورم),
+   switch = دخول/خروج/تبديل حساب (لازم يشتغل). prevUid: undefined يعني لسه مفيش إشعار اتستلم. */
+export function authEventKind(prevUid, nextUid) {
+  if (prevUid === undefined) return "init";
+  if (prevUid === nextUid) return "refresh";
+  return "switch";
+}
+
 /* تحديد دور المستخدم من السجلات اللي اتقرت له: أدمن أساسي، أدمن إضافي، مدرس، طالب. من غير قراءة ولا DOM. */
 export function roleFromRecords({ uid, isBaseAdmin, adminDoc, teacher, student, studentId }) {
   if (isBaseAdmin) return { role: "admin", profile: null };

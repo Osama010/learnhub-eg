@@ -414,5 +414,7 @@ export const EN_STUDENT = {
 "الطلب بيروح لمدرسك، وهو بيوافق أو يرفض.": "The request goes to your teacher, and they approve or reject it.",
 "🔒 درجتك اتحفظت من أول محاولة": "🔒 Your score was saved from the first attempt",
 "دي إعادة للمراجعة والتدريب — درجتك الأولى هي اللي بتفضل محفوظة في تقريرك ولوحة الشرف.": "This is a practice retry - your first score is what stays saved in your report and the leaderboard.",
-"تقدر تعيد الحل للمراجعة والتدريب، بس درجتك الأولى هي اللي بتفضل محفوظة في تقريرك ولوحة الشرف.": "You can retry for review and practice, but your first score is what stays saved in your report and the leaderboard."
+"تقدر تعيد الحل للمراجعة والتدريب، بس درجتك الأولى هي اللي بتفضل محفوظة في تقريرك ولوحة الشرف.": "You can retry for review and practice, but your first score is what stays saved in your report and the leaderboard.",
+"المدرس فعّلني، حدّث الحالة": "My teacher approved me, refresh status",
+"بنحدّث": "Refreshing",
 };

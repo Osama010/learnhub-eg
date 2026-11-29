@@ -6,6 +6,7 @@ import { renderLogin } from "./login.js";
 import { useCases } from "../../main/compose.js";
 import { pinFailure, validateNewAdminPin } from "./admin-pin.presenter.js";
 import { closing } from "../../shared/common.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- حماية جلسة الأدمن: رقم سري (PIN) + خروج تلقائي عند الخمول ----------
    بعد دخول الأدمن (بجوجل أو بالباسورد) لازم يكتب رقمه السري قبل ما اللوحة تفتح.
@@ -32,8 +33,8 @@ function startIdleWatch() {
   if (fbRole !== "admin") return;
   const reset = () => {
     if (adminIdleTimer) clearTimeout(adminIdleTimer);
-    adminIdleTimer = setTimeout(() => {
-      alert("اتسجّل خروجك تلقائياً بعد " + ADMIN_IDLE_MINUTES + " دقيقة من غير نشاط، حمايةً للوحة الأدمن.");
+    adminIdleTimer = setTimeout(async () => {
+      await alertDialog("اتسجّل خروجك تلقائياً بعد " + ADMIN_IDLE_MINUTES + " دقيقة من غير نشاط، حمايةً للوحة الأدمن.");
       signOut();
     }, ADMIN_IDLE_MINUTES * 60 * 1000);
   };
@@ -81,7 +82,7 @@ export async function renderAdminPinGate(afterHash) {
         const f = pinFailure(adminPinFails);
         adminPinFails = f.fails;
         if (f.lockout) {
-          alert("محاولات كتير غلط. اتسجّل خروجك حمايةً للوحة الأدمن.");
+          await alertDialog("محاولات كتير غلط. اتسجّل خروجك حمايةً للوحة الأدمن.");
           signOut();
           return;
         }

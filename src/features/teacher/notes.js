@@ -5,6 +5,7 @@ import { teacherCache } from "./dashboard.js";
 import { addStudentNote, deleteStudentNote, listStudentNotes } from "../../main/data.js";
 import { fmtTs } from "../../domain/format.js";
 import { validateNote } from "./notes.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- ملاحظات المعلم الخاصة على كل طالب ---------- */
 export async function openStudentNotes(sid) {
@@ -30,7 +31,7 @@ export async function openStudentNotes(sid) {
       await deleteStudentNote(b.dataset.ndel);
       ov.remove();
       openStudentNotes(sid);
-    } catch (e) { alert("مشكلة: " + (e.message || e)); }
+    } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
   });
   card.querySelector("#nt-save").onclick = async () => {
     const text = card.querySelector("#nt-text").value.trim();

@@ -11,6 +11,7 @@ import { fmtTs } from "../../domain/format.js";
 import { serverNow } from "../../main/data.js";
 import { buildAnnouncement, resolveStage, validateAnnouncement } from "./announcements.presenter.js";
 import { STAGE_NAMES } from "./lessons.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- الإعلانات لطلاب مرحلة ---------- */
 let teacherAnn = [];
@@ -50,9 +51,9 @@ export async function renderTeacherAnnouncements() {
     }
   };
   document.querySelectorAll("[data-adel]").forEach((b) => b.onclick = async () => {
-    if (!confirm("تحذف الإعلان ده؟")) return;
+    if (!await confirmDialog("تحذف الإعلان ده؟")) return;
     try { await deleteAnnouncement(b.dataset.adel); await renderTeacherAnnouncements(); }
-    catch (e) { alert("مشكلة: " + (e.message || e)); }
+    catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
   });
   window.scrollTo(0, 0);
 }

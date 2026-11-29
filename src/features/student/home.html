@@ -3,7 +3,7 @@
 <div class="spin">بنحمل دروسك...</div>
 <!-- @@ student.renderStudentDash_2 | e,esc -->
 <p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
-<!-- @@ student.renderStudentDash_3 | aboutTeaserHtml,adminLockedTeachers,annVisible,bcData,broadcastBannerHtml,closing,esc,fmtTs,gkeys,groups,lessonHasPdf,lessonHasVideo,lessons,lockedTeachers,myRank,quizzesVis,s,sAttemptFor,sAvatarHtml,sBadgesCardHtml,sLessonOpen,sLessonsCountText,sRankCardHtml,sReminderHtml,sSecStateGet,sSubjColor,sSubjIcon,sSubjProgressHtml,sTeacherChip,sTerm,studentTabs,termTabsHtml -->
+<!-- @@ student.renderStudentDash_3 | aboutTeaserHtml,continueHtml,adminLockedTeachers,annVisible,bcData,broadcastBannerHtml,closing,esc,fmtTs,gkeys,groups,lessonHasPdf,lessonHasVideo,lessons,lockedTeachers,myRank,quizzesVis,s,sAttemptFor,sAvatarHtml,sBadgesCardHtml,sLessonOpen,sLessonsCountText,sRankCardHtml,sReminderHtml,sSecStateGet,sSubjColor,sSubjIcon,sSubjProgressHtml,sTeacherChip,sTerm,studentTabs,termTabsHtml -->
 
     <div class="hdr">
       <h1 style="display:flex; align-items:center; gap:10px;">${sAvatarHtml(44)} أهلاً ${esc(s.name || "")} 🎓</h1>
@@ -13,6 +13,7 @@
     ${termTabsHtml(sTerm())}
     ${broadcastBannerHtml(bcData, "student")}
     ${sRankCardHtml(myRank)}
+    ${continueHtml}
     ${sBadgesCardHtml()}
     <div id="hb-anchor"></div>
     ${lockedTeachers.map((t) => `

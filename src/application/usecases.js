@@ -71,7 +71,11 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
       for (let i = 0; i < 3; i++) {
         try { await students.createLinked(uid, data, lookup, meta); lastErr = null; break; } catch (e) { lastErr = e; }
       }
-      if (lastErr) { const e = new Error("الحساب اتعمل في Firebase بس حفظ ملف الطالب فشل: " + (lastErr.message || lastErr)); e.code = "orphan"; e.uid = uid; throw e; }
+      if (lastErr) {
+        /* حساب الدخول بباسورد عشوائي محدش يعرفه، فمش ممكن ينضّف نفسه: لازم يتمسح من لوحة Firebase */
+        const e = new Error("الحساب اتعمل في Firebase بس حفظ ملف الطالب فشل: " + (lastErr.message || lastErr) + ". امسح الحساب من لوحة Authentication قبل ما تحاول تاني.");
+        e.code = "orphan"; e.uid = uid; e.cleaned = false; throw e;
+      }
       return { uid, emailSent };
     },
 
@@ -114,7 +118,14 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
       for (let i = 0; i < 3; i++) {
         try { await students.createLinkedPhone(uid, data, phone); lastErr = null; break; } catch (e) { lastErr = e; }
       }
-      if (lastErr) { const e = new Error("الحساب اتعمل في Firebase بس حفظ ملف الطالب فشل: " + (lastErr.message || lastErr)); e.code = "orphan"; e.uid = uid; throw e; }
+      if (lastErr) {
+        /* كله-يا-كله: ملف الطالب ماتحفظش، فبنمسح حساب الدخول اللي اتعمل عشان الرقم يرجع نظيف لإعادة المحاولة */
+        const cleaned = await auth.deleteManagedUser(email, tempPassword).catch(() => false);
+        const e = new Error(cleaned
+          ? "حفظ ملف الطالب فشل بعد ما اتعمل حساب الدخول، فمسحناه تلقائيًا. جرّب تضيفه تاني."
+          : "الحساب اتعمل في Firebase بس حفظ ملف الطالب فشل: " + (lastErr.message || lastErr));
+        e.code = "orphan"; e.uid = uid; e.cleaned = cleaned; throw e;
+      }
       return { uid, tempPassword };
     },
 
@@ -126,8 +137,18 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
       if (!idx || idx.sid !== student.id) throw new Error("فهرس الموبايل مش مربوط بالطالب ده.");
       const alias = student.phone + "+" + ((idx.prevUids || []).length + 1);
       const tempPassword = genTempPass();
-      const { uid } = await auth.createManagedUserWithPassword(aliasToAuthEmail(alias), tempPassword);
-      await students.rotateStudentAuth({ sid: student.id, phone: student.phone, newUid: uid, newAlias: alias, prevUid: idx.uid });
+      const newEmail = aliasToAuthEmail(alias);
+      const { uid } = await auth.createManagedUserWithPassword(newEmail, tempPassword);
+      try {
+        await students.rotateStudentAuth({ sid: student.id, phone: student.phone, newUid: uid, newAlias: alias, prevUid: idx.uid });
+      } catch (e) {
+        /* كله-يا-كله: التدوير فشل، فبنمسح الحساب الجديد اللي اتعمل عشان الريسيت يفضل زي ما كان */
+        const cleaned = await auth.deleteManagedUser(newEmail, tempPassword).catch(() => false);
+        const err = new Error(cleaned
+          ? "الباسورد الجديد ماتحفظش، فمسحنا الحساب المؤقت تلقائيًا والحساب القديم لسه شغال. جرّب تاني."
+          : ("تغيير الباسورد فشل: " + (e.message || e)));
+        err.code = "orphan"; err.uid = uid; err.cleaned = cleaned; throw err;
+      }
       return { uid, tempPassword };
     },
 

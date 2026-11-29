@@ -16,6 +16,7 @@ import { GRADES, stageOfGrade } from "../../domain/student.js";
 import { buildGradeRequestDoc, validateGradeRequestChoice } from "../../domain/grade-requests.js";
 import { serverNow, removeField } from "../../main/data.js";
 import { newTeacherRequest, profileStats, teachersCardModel } from "./teachers.presenter.js";
+import { alertDialog, confirmDialog } from "../../shared/toast.js";
 
 /* ---------- مدرسيني + طلب إضافة مدرس (المدرس هو اللي بيوافق) ---------- */
 async function studentLoadTeacherReqs() {
@@ -113,7 +114,7 @@ export async function renderStudentProfile() {
   document.getElementById("sp-file").onchange = (e) => sAvatarSave(e.target.files && e.target.files[0], msg);
   const del = document.getElementById("sp-del");
   if (del) del.onclick = async () => {
-    if (!confirm("متأكد إنك عايز تحذف صورتك؟")) return;
+    if (!await confirmDialog("متأكد إنك عايز تحذف صورتك؟")) return;
     try {
       await updateStudent(fbStudentId(), { avatar: removeField() });
       fbProfile.avatar = null;

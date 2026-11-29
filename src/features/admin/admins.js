@@ -2,7 +2,7 @@ import { fbUser } from "../../core/session.js";
 import { T } from "../../core/templates.js";
 import { esc } from "../../core/utils.js";
 import { adminCache, adminLayout, adminLogAction, myAdminAccess } from "./shell.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { fmtTs } from "../../domain/format.js";
 import { useCases } from "../../main/compose.js";
 import { validateAdminPinChange } from "./admins.presenter.js";
@@ -100,14 +100,14 @@ async function adminToggleSupervisor(email) {
   const a = (adminCache.admins || []).find((x) => x.id === email);
   if (!a) return;
   const off = a.active === false;
-  if (!off && !confirm(`إيقاف المشرف "${a.name || email}" مؤقتًا؟ مش هيقدر يدخل اللوحة ولا يشوف أي بيانات لحد ما ترجّعه.`)) return;
+  if (!off && !await confirmDialog(`إيقاف المشرف "${a.name || email}" مؤقتًا؟ مش هيقدر يدخل اللوحة ولا يشوف أي بيانات لحد ما ترجّعه.`)) return;
   try {
     await useCases.updateAdmin(email, { active: off });
     adminLogAction(off ? "إلغاء إيقاف مشرف" : "إيقاف مشرف", "admin", email, a.name || "", "");
     a.active = off;
     showToast(off ? `رجع ${a.name || email} للوحة ✅` : `اتوقف ${a.name || email} مؤقتًا.`, "good");
     adminAdmins();
-  } catch (e) { alert("حصلت مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("حصلت مشكلة: " + (e.message || e)); }
 }
 
 /* نافذة تغيير الرقم السري لأي مشرف (للأدمن الأساسي) */
@@ -140,14 +140,14 @@ function adminSupervisorPinDialog(email) {
 async function adminDeleteAdmin(email) {
   if (email === ADMIN_EMAIL) return;
   const a = (adminCache.admins || []).find((x) => x.id === email);
-  if (!confirm(`متأكد إنك عايز تحذف المشرف ${(a && a.name) || email}؟ مش هيقدر يدخل اللوحة تاني.`)) return;
+  if (!await confirmDialog(`متأكد إنك عايز تحذف المشرف ${(a && a.name) || email}؟ مش هيقدر يدخل اللوحة تاني.`)) return;
   try {
     await useCases.removeAdmin(email);
     adminLogAction("حذف مشرف", "admin", email, (a && a.name) || "", "");
     adminCache.admins = (adminCache.admins || []).filter((x) => x.id !== email);
     adminAdmins();
   } catch (e) {
-    alert("حصلت مشكلة: " + (e.message || e));
+    await alertDialog("حصلت مشكلة: " + (e.message || e));
   }
 }
 

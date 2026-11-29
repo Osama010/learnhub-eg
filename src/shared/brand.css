@@ -3,6 +3,17 @@
 .hero { text-align: center; padding: 26px 16px 6px; animation: fadeUp .45s ease; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .loginwrap { margin: -24px -16px -48px; padding: 8px 16px 48px; background: linear-gradient(180deg, #f0fdfa 0%, var(--bg) 45%); min-height: calc(100vh - 52px); }
+/* شريط علوي موحّد لشاشات الدخول والتسجيل: بيلم الأزرار العائمة (رجوع/اللغة/الوضع) في شريط واحد واضح فوق المحتوى */
+.loginwrap::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 54px; z-index: 58;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.loginwrap .u-posifixed-top14px-left14px-zind60 { top: 10px !important; left: 54px !important; }
+html[dir="ltr"] .loginwrap .u-posifixed-top14px-left14px-zind60 { left: auto !important; right: 54px !important; }
+body:has(.loginwrap) .langfloat { top: 10px; }
+body:has(.loginwrap) .t4k-back.float { top: 11px; }
 .logincard { border-radius: 20px; box-shadow: 0 8px 30px rgba(15, 23, 42, .08); border: 0; }
 .rolecard { border-radius: 18px; }
 .rolecard .ric {

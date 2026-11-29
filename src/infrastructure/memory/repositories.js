@@ -14,6 +14,7 @@ export function memoryRepositories(seed = {}) {
       async createLinkedPhone(uid, data, phone) { if (db.failLink) throw new Error("link failed"); db.students.set(uid, { ...data }); (db.phoneIndex = db.phoneIndex || new Map()).set(phone, { alias: phone, sid: uid, uid, prevUids: [] }); log.push(["createLinkedPhone", uid]); },
       async registerPhone(uid, data) { if ((db.phoneIndex || new Map()).has(data.phone)) throw new Error("phone exists"); db.students.set(uid, { ...data }); (db.phoneIndex = db.phoneIndex || new Map()).set(data.phone, { alias: data.phone, sid: uid, uid, prevUids: [] }); log.push(["registerPhone", uid]); },
       async rotateStudentAuth({ sid, phone, newUid, newAlias, prevUid }) {
+        if (db.failRotate) throw new Error("rotate failed");
         const sa = (db.studentAuth = db.studentAuth || new Map()), px = db.phoneIndex.get(phone);
         sa.set(newUid, { sid }); sa.set(prevUid, { sid, disabled: true });
         db.phoneIndex.set(phone, { ...px, alias: newAlias, uid: newUid, prevUids: [...(px.prevUids || []), prevUid] });
@@ -126,6 +127,13 @@ export function memoryRepositories(seed = {}) {
         if (db.authUsers && db.authUsers.has(email)) { const e = new Error("exists"); e.code = "auth/email-already-in-use"; throw e; }
         (db.authUsers = db.authUsers || new Map()).set(email, password);
         return { uid: "auth-" + email };
+      },
+      async deleteManagedUser(email, password) {
+        (db.deleteCalls = db.deleteCalls || []).push(email);
+        if (!db.authUsers || !db.authUsers.has(email)) return false;
+        if (db.authUsers.get(email) !== password) return false;
+        db.authUsers.delete(email);
+        return true;
       },
     },
     joinRequests: {

@@ -5,3 +5,26 @@
     <div class="tmsg"></div>
     <button type="button" class="btn" style="min-width:120px;">تمام</button>
   </div>
+<!-- @@ app.confirmDialog |  -->
+<div class="toastcard bad">
+    <div class="ticon">❓</div>
+    <div class="tmsg"></div>
+    <div class="btnrow u-justcenter">
+      <button type="button" class="btn" data-ok style="min-width:120px;">تأكيد</button>
+      <button type="button" class="btn ghost" data-cancel style="min-width:120px;">إلغاء</button>
+    </div>
+  </div>
+<!-- @@ app.pickDialog | esc,opts,title -->
+<div class="toastcard good">
+    <div class="ticon">📋</div>
+    <div class="tmsg" style="font-weight:800;">${esc(title)}</div>
+    <div style="margin:12px 0;">
+      <select id="pick-sel" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);font-family:inherit;font-size:14px;background:var(--card);color:var(--text);">
+        ${opts.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join("")}
+      </select>
+    </div>
+    <div class="btnrow u-justcenter">
+      <button type="button" class="btn" data-ok style="min-width:120px;">تنفيذ</button>
+      <button type="button" class="btn ghost" data-cancel style="min-width:120px;">إلغاء</button>
+    </div>
+  </div>

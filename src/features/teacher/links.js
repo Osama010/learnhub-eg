@@ -1,14 +1,14 @@
 import { BASE, fbProfile, fbUser } from "../../core/session.js";
 import { esc } from "../../core/utils.js";
 import { inviteLink, inviteText, pageLink, pageStatsOf, validateBio } from "../../domain/teacher-page.js";
-import { showToast } from "../../shared/toast.js";
+import { alertDialog, showToast } from "../../shared/toast.js";
 import { batchUpdateTeacher, newBatch } from "../../main/data.js";
 import { teacherCache } from "./dashboard.js";
 import { lessonsState } from "./lessons.js";
 
 /* ---------- صفحة المدرس العامة + لينك الدعوة ---------- */
 const siteBase = () => { try { const u = new URL(BASE || "./", location.href); u.hash = ""; u.search = ""; return u.href; } catch (_) { return location.origin + "/"; } };
-const copy = async (t) => { try { await navigator.clipboard.writeText(t); showToast("اتنسخ ✅", "good"); } catch (_) { prompt("انسخ اللينك:", t); } };
+const copy = async (t) => { try { await navigator.clipboard.writeText(t); showToast("اتنسخ ✅", "good"); } catch (_) { alertDialog("انسخ اللينك:\n" + t); } };
 
 export function linksCardHtml(p, base, uid) {
   const on = p.pageOn === true;

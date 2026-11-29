@@ -1,11 +1,14 @@
 /* الوضع الليلي */
 /* ---------- الوضع الليلي ---------- */
 [data-theme="dark"] {
-  --bg: #0f172a;
-  --card: #1e293b;
-  --text: #e2e8f0;
-  --muted: #94a3b8;
-  --line: #334155;
+  --bg: #0b1220;
+  --card: #141d31;
+  --text: #eef4ff;
+  --muted: #c2d0e4;
+  --line: #26334d;
+  --t1: #2dd4bf;
+  --t2: #34d399;
+  --btnfg: #06231f;
   --primary: #14b8a6;
   --primary-dark: #2dd4bf;
   --primary-soft: #134e4a;
@@ -17,7 +20,7 @@
   --red-soft: #4c1d1d;
   --green: #4ade80;
   --green-soft: #14532d;
-  --inpbg: #0f172a;
+  --inpbg: #0e1626;
 }
 /* كروت التنبيه الملوّنة (تدريس فاتح نهاري / تدريس داكن ليلي) */
 .tint-amber { border: 1.5px solid #fde68a; background: #fffbeb; }
@@ -25,18 +28,18 @@
 .card-sub { background: #fff; }
 [data-theme="dark"] .tint-amber { border-color: #71600f; background: #2b2305; }
 [data-theme="dark"] .tint-red { border-color: #7f1d1d; background: #2b1111; }
-[data-theme="dark"] .card-sub { background: #243349; }
+[data-theme="dark"] .card-sub { background: #1b2740; }
 [data-theme="dark"] .card { box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
 [data-theme="dark"] .btn.ghost.red { border-color: #7f1d1d; }
 /* تدريس ليلي لعناصر كانت بألوان فاتحة ثابتة */
 [data-theme="dark"] { --redbg: #4c1d1d; }
-[data-theme="dark"] .chip.gray { background: #243349; }
+[data-theme="dark"] .chip.gray { background: #1b2740; }
 [data-theme="dark"] .loginwrap { background: linear-gradient(180deg, rgba(20, 184, 166, .10) 0%, var(--bg) 45%); }
 [data-theme="dark"] .sec-h { background: color-mix(in srgb, var(--sc, #14b8a6) 16%, var(--card)); }
 [data-theme="dark"] .sec-h .st .tt { color: var(--muted); }
 [data-theme="dark"] .sec-h .arr { color: var(--muted); }
 [data-theme="dark"] .sprog { color: var(--muted); }
-[data-theme="dark"] .sprog-track { background: #334155; }
+[data-theme="dark"] .sprog-track { background: #26334d; }
 
 /* زرار تبديل الوضع في الشريط العلوي */
 .themebtn {

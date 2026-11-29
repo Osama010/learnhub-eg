@@ -6,7 +6,7 @@ import { teacherStagesText } from "./subjects.js";
 import { adminShowStudent } from "./teachers.js";
 import { downloadBlob, statusChip } from "../../shared/common.js";
 import { openConfirmOverlay } from "../../shared/terms.js";
-import { bailIfSignedOut, showToast } from "../../shared/toast.js";
+import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
 import { confirmDeleteStudent, renderTransferPage, waLink } from "../../shared/transfer.js";
 import { listByTeacher, getLessonMedia, listPendingGradeRequests, setGradeRequestStatus, deleteGradeRequest, updateStudent } from "../../main/data.js";
 import { serverNow } from "../../main/data.js";
@@ -83,7 +83,7 @@ function adminTeacherJson(t, data) {
 function adminTeacherPrint(t, data, studentCount) {
   const { lessons, quizzes, exams, ann, attempts } = data;
   const w = window.open("", "_blank");
-  if (!w) { alert("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
+  if (!w) { alertDialog("المتصفح مانع النافذة المنبثقة. اسمح بيها وجرّب تاني."); return; }
   const escP = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const tbl = (cols, rows) => T("admin.tbl", { cols, escP, rows });
   w.document.write(T("admin.adminTeacherPrint", { ann, atcStats, attempts, escP, exams, fmtTs, lessons, quizzes, studentCount, t, tbl }));
@@ -98,7 +98,7 @@ let adminGradeReqs = [];
 async function adminAnswerGradeReq(studentId, accept) {
   const r = adminGradeReqs.find((x) => x.id === studentId);
   if (!r) return;
-  if (accept && !confirm(`نقل ${r.studentName || "الطالب"} من «${r.fromGrade}» لـ «${r.toGrade}»؟`)) return;
+  if (accept && !await confirmDialog(`نقل ${r.studentName || "الطالب"} من «${r.fromGrade}» لـ «${r.toGrade}»؟`)) return;
   try {
     if (accept) {
       await updateStudent(studentId, { grade: r.toGrade });
@@ -153,7 +153,7 @@ async function adminSetSuspended(id, suspend) {
     showToast(suspend ? `اتوقف ${s.name} من المنصة.` : `رجع ${s.name} للمنصة ✅`, "good");
     await adminLoad();
     adminStudents();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 function adminEditStudent(id) {
@@ -192,7 +192,7 @@ async function adminApprove(id) {
     await useCases.changeStudentStatus(s || { id }, "approved");
     await adminLoad();
     adminStudents();
-  } catch (e) { alert("مشكلة: " + (e.message || e)); }
+  } catch (e) { await alertDialog("مشكلة: " + (e.message || e)); }
 }
 
 /* حذف نهائي: مودال تأكيد بيوضح إن المحاولات والتقييمات والبيانات كلها هتتمسح */

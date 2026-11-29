@@ -18,8 +18,9 @@ export function stageFullySelected(stage, grades) {
   return all.length > 0 && all.every((g) => set.has(g));
 }
 
-/** raw: {name,email,phone,subject,grades,bio,website} كنصوص الفورم. بيرجّع {error} أو {values} أو {bot:true}. */
-export function presentTeacherSignup(raw) {
+/** raw: {name,email,phone,subject,grades,bio,website} كنصوص الفورم.
+   بيرجّع {errors: [{f, msg}...]} بكل الحقول الغلط مرة واحدة، أو {values} أو {bot:true}. */
+export function presentTeacherSignupAll(raw) {
   if (raw && raw.website) return { bot: true }; // خانة مخفية: البشر مبيملوهاش
   const name = String((raw && raw.name) || "").trim();
   const email = String((raw && raw.email) || "").trim().toLowerCase();
@@ -28,16 +29,25 @@ export function presentTeacherSignup(raw) {
   const bio = String((raw && raw.bio) || "").trim();
   const picked = new Set((raw && raw.grades) || []);
   const grades = GRADES.filter((g) => picked.has(g)); // بترتيب الصفوف، وأي قيمة غريبة بتتشال
-  if (name.length < 3) return { error: "اكتب اسمك بالكامل." };
-  if (name.length > 80) return { error: "الاسم طويل زيادة." };
-  if (!email || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "اكتب إيميل صح." };
-  if (!phone) return { error: "اكتب رقم موبايل مصري صح (11 رقم يبدأ بـ 01)." };
-  if (!subject) return { error: "اكتب المادة اللي بتدرّسها." };
-  if (subject.length > 60) return { error: "اسم المادة طويل زيادة." };
-  if (!grades.length) return { error: "اختار صف واحد على الأقل، أو علّم \"كل الصفوف\" لمرحلة." };
-  if (bio.length > SIGNUP_BIO_MAX) return { error: "النبذة لازم تكون أقل من " + SIGNUP_BIO_MAX + " حرف." };
+  const errors = [];
+  if (name.length < 3) errors.push({ f: "name", msg: "اكتب اسمك بالكامل." });
+  else if (name.length > 80) errors.push({ f: "name", msg: "الاسم طويل زيادة." });
+  if (!email || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push({ f: "email", msg: "اكتب إيميل صح." });
+  if (!phone) errors.push({ f: "phone", msg: "اكتب رقم موبايل مصري صح (11 رقم يبدأ بـ 01)." });
+  if (!subject) errors.push({ f: "subject", msg: "اكتب المادة اللي بتدرّسها." });
+  else if (subject.length > 60) errors.push({ f: "subject", msg: "اسم المادة طويل زيادة." });
+  if (!grades.length) errors.push({ f: "grades", msg: "اختار صف واحد على الأقل، أو علّم \"كل الصفوف\" لمرحلة." });
+  if (bio.length > SIGNUP_BIO_MAX) errors.push({ f: "bio", msg: "النبذة لازم تكون أقل من " + SIGNUP_BIO_MAX + " حرف." });
+  if (errors.length) return { errors };
   const promo = normalizeCode(raw && raw.promo);
   return { values: { name, email, phone, subject, grades, stages: stagesOfGrades(grades), bio, ...(promo ? { promo } : {}) } };
+}
+
+/** raw: {name,email,phone,subject,grades,bio,website} كنصوص الفورم. بيرجّع {error} أو {values} أو {bot:true}. */
+export function presentTeacherSignup(raw) {
+  const r = presentTeacherSignupAll(raw);
+  if (r.errors) return { error: r.errors[0].msg };
+  return r;
 }
 
 /** الخطأ اللي بيرجع من Firestore لو الطلب موجود قبل كده (المستند بنفس الإيميل) أو القواعد لسه متنشرتش. */

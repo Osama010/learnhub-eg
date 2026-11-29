@@ -20,14 +20,26 @@ const walk = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true
 const templates = walk("src").filter((f) => f.endsWith(".html")).map((f) => f.slice(4, -5)).sort();
 
 /* ---- 2. شيل الـ service worker ---- */
-/* الفيديوهات مبتتخزنش (الـ fetch handler بيمرّرها للشبكة)، والـ intro بتتحمّل عند الحاجة بس */
+/* الفيديوهات مبتتخزنش (الـ fetch handler بيمرّرها للشبكة)، والـ intro بتتحمّل عند الحاجة بس.
+   الملفات التقيلة/نادرة الاستخدام (قارئ PDF، صورة المعاينة الاجتماعية، الأيقونة الكبيرة، الصور، الخط الزخرفي)
+   كمان مبتتخزنش مسبقًا: بتتحمّل عند أول استخدام والـ fetch handler بيخزنها وقتها (شبكة-أولاً).
+   الهدف: تثبيت خفيف يعدّي على الشبكات الضعيفة بدل عاصفة 3+ ميجا بتفشل كاملة لو ملف واحد وقع. */
 const SKIP_EXT = /\.(mp4|webm|vtt)$/i;
-const SKIP_FILES = new Set(["assets/intro-poster.jpg"]);
+const SKIP_FILES = new Set(["assets/intro-poster.jpg", "assets/og-image.png", "assets/icon-512.png"]);
+const SKIP_DIR = /^(vendor\/pdfjs\/|assets\/photos\/|assets\/fonts\/)/;
+/* وضع التجميع: بوجود bundle/manifest.json (نتيجة npm run build) الموديولات المصدرية مابتتخزنش مسبقًا
+   (الشظايا المجمعة بديلها)، وtheme-init.js يفضل خارج الحزمة لأنه سكربت head عادي. */
+const BUNDLED = fs.existsSync(path.join(ROOT, "bundle/manifest.json"));
 function shellList() {
   const out = ["./", "./index.html", "./manifest.webmanifest"];
   for (const d of ["admin", "student", "teacher"]) out.push("./" + d + "/", "./" + d + "/manifest.webmanifest", "./" + d + "/portal.js");
-  for (const dir of ["assets", "config", "src", "vendor"])
-    for (const f of walk(dir)) if (!SKIP_EXT.test(f) && !SKIP_FILES.has(f)) out.push("./" + f);
+  const dirs = BUNDLED ? ["assets", "bundle", "config", "src", "vendor"] : ["assets", "config", "src", "vendor"];
+  for (const dir of dirs)
+    for (const f of walk(dir)) {
+      if (SKIP_EXT.test(f) || SKIP_FILES.has(f) || SKIP_DIR.test(f)) continue;
+      if (BUNDLED && f.startsWith("src/") && f.endsWith(".js") && f !== "src/theme-init.js") continue;
+      out.push("./" + f);
+    }
   return [...new Set(out)];
 }
 
@@ -48,7 +60,7 @@ const PORTAL_HTML = (p) => `<!DOCTYPE html>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="../assets/logo-icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="${p.theme}">
@@ -69,11 +81,11 @@ const PORTAL_HTML = (p) => `<!DOCTYPE html>
 </head>
 <body>
 <div id="app"></div>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../config/firebase-config.js"></script>
-<script type="module" src="../src/main.js"></script>
+<script type="module" src="../${BUNDLED ? "bundle" : "src"}/main.js"></script>
 </body>
 </html>
 `;
@@ -99,6 +111,16 @@ for (const [role, p] of Object.entries(PORTALS)) {
 
 const tplJson = JSON.stringify(templates, null, 1) + "\n";
 apply("src/templates.json", tplJson, "src/templates.json (" + templates.length + " قالب)");
+
+// صفحة الهبوط الجذرية: مرجع سكربت الدخول حسب الوضع (مجمّع/مصدري) — سطر واحد idempotent
+{
+  const p = "index.html";
+  let html = fs.readFileSync(path.join(ROOT, p), "utf8");
+  const next = BUNDLED
+    ? html.replace('<script type="module" src="src/main.js"></script>', '<script type="module" src="bundle/main.js"></script>')
+    : html.replace('<script type="module" src="bundle/main.js"></script>', '<script type="module" src="src/main.js"></script>');
+  apply(p, next, "index.html (مرجع " + (BUNDLED ? "bundle" : "src") + "/main.js)");
+}
 
 const rulesSrc = fs.readFileSync(path.join(ROOT, "docs/firestore.rules"), "utf8");
 apply("docs/firestore-rules.txt", rulesSrc, "docs/firestore-rules.txt (نسخة من firestore.rules)");

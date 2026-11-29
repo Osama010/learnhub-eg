@@ -122,6 +122,12 @@ export function sSecStateSet(k, open) {
   try { const m = { ...usGet("secState", {}) }; m[k] = open; usSet("secState", m); } catch (_) {}
 }
 
+
+/* آخر درس فتحه الطالب على الجهاز — بيغذي كارت «كمّل من حيث وقفت» في دروسي */
+const lastSeenKey = () => "lastSeen:" + (fbUser && fbStudentId());
+export function sLastSeenSet(lid) { try { localStorage.setItem(lastSeenKey(), String(lid || "")); } catch (_) {} }
+export function sLastSeenGet() { try { return localStorage.getItem(lastSeenKey()) || ""; } catch (_) { return ""; } }
+
 /* علامات «شوفت الدرس» على الجهاز: بتتسجل أول ما الطالب يفتح صفحة الدرس،
    وبتغذي شريط التقدم والتذكير الذكي في صفحة دروسي */
 export function sWatchedSet() {

@@ -73,5 +73,8 @@ export const EN_SHARED = {
 "شهري": "Monthly",
 "لـ«": "For «",
 "تم إيقاف حساب المشرف ده": "This supervisor account was suspended",
-"الأدمن الأساسي أوقف وصولك للوحة الإدارة. لو تعتقد إن ده غلط، كلّم الأدمن الأساسي.": "The main admin has suspended your access to the admin panel. If you think this is a mistake, talk to the main admin."
+"الأدمن الأساسي أوقف وصولك للوحة الإدارة. لو تعتقد إن ده غلط، كلّم الأدمن الأساسي.": "The main admin has suspended your access to the admin panel. If you think this is a mistake, talk to the main admin.",
+"تأكيد": "Confirm",
+"حاول تاني": "Try again",
+"النت ضعيف أو مش متاح دلوقتي": "The connection is weak or unavailable right now",
 };
