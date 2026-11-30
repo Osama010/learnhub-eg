@@ -19,7 +19,11 @@ export function filterAdminStudents(all, f) {
   return all.filter((s) => {
     if (f.teacher && !(s.teacherIds || []).includes(f.teacher)) return false;
     if (f.status && s.status !== f.status) return false;
-    if (f.q && !(s.name || "").includes(f.q)) return false;
+    if (f.q) {
+      const q = String(f.q).trim().toLowerCase();
+      const hay = ((s.name || "") + " " + (s.email || "")).toLowerCase();
+      if (q && !hay.includes(q)) return false;
+    }
     return true;
   });
 }

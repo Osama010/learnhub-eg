@@ -37,6 +37,7 @@ export async function renderLanding() {
   };
   setupLoginMenu();
   try { document.querySelectorAll("[data-wa]").forEach((a) => a.addEventListener("click", (ev) => waDirect(ev))); } catch (_) {}
+  setupStartTabs();
   setupInstall();
   setupChatbot();
   window.scrollTo(0, 0);
@@ -157,4 +158,16 @@ export function setupInstall() {
       } catch (e) { console.warn("التثبيت مش متاح", e); }
     };
   } catch (e) { console.warn("زرار التثبيت مش شغال", e); }
+}
+
+/* ---------- تابات "ابدأ مع المستر": طالب / مدرس ---------- */
+export function setupStartTabs() {
+  try {
+    const tabs = Array.from(document.querySelectorAll(".mg-tab"));
+    const show = (k) => {
+      tabs.forEach((b) => { const on = b.dataset.st === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+      document.querySelectorAll(".mg-panel").forEach((p) => p.classList.toggle("on", p.dataset.sp === k));
+    };
+    tabs.forEach((b) => b.addEventListener("click", () => show(b.dataset.st)));
+  } catch (e) { console.warn("تابات البداية مش شغالة", e); }
 }

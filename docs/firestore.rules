@@ -92,6 +92,20 @@ service cloud.firestore {
         && studentData().get("mustChangePassword", false) != true;
     }
     
+    // مجموعة الطالب عند المدرس (من مستند العضوية) أو null لو مش في مجموعة
+    function myGroupAt(tid) {
+      return exists(/databases/$(database)/documents/groupMembers/$(tid + "_" + studentDocId()))
+        ? get(/databases/$(database)/documents/groupMembers/$(tid + "_" + studentDocId())).data.groupId : null;
+    }
+    // الواجب (للصف أو لمجموعة الطالب) متاح للطالب ده عند المدرس ده؟
+    function hwReachable(hwId, tid) {
+      return (exists(/databases/$(database)/documents/homework/$(hwId))
+              && get(/databases/$(database)/documents/homework/$(hwId)).data.teacherId == tid)
+        || (exists(/databases/$(database)/documents/groupHomework/$(hwId))
+              && get(/databases/$(database)/documents/groupHomework/$(hwId)).data.teacherId == tid
+              && get(/databases/$(database)/documents/groupHomework/$(hwId)).data.groupId == myGroupAt(tid));
+    }
+
     function notSuspendedBy(tid) {
       return !(tid in studentData().get("suspendedBy", []));
     }
@@ -309,6 +323,137 @@ service cloud.firestore {
     }
 
     
+    // مجموعات المدرس (صف + مواعيد + أعضاء): المدرس بيديرها، والطالب بيقرا المجموعات اللي هو عضو فيها بس
+    match /studentGroups/{gid} {
+      allow get, list: if cap("content_review")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentAuthOk() && studentDocId() in resource.data.studentIds);
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 500
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40);
+      allow update: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 500
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40);
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    // عضوية الطالب في مجموعة: مستند واحد لكل (مدرس، طالب) id = teacherId_studentId، يعني طالب واحد = مجموعة واحدة عند المدرس.
+    // المدرس بس هو اللي بيكتبها، والطالب بيقرا عضويته بس. دي المرجع الوحيد لوصول الطالب لواجبات المجموعة.
+    match /groupMembers/{mid} {
+      allow get, list: if cap("content_review")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
+      allow create, update: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.studentId is string && request.resource.data.groupId is string
+        && mid == request.resource.data.teacherId + "_" + request.resource.data.studentId
+        && (!("teacherId" in resource.data) || resource.data.teacherId == request.auth.uid));
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    // واجبات المجموعات: مستند لكل مجموعة. الطالب بيقراه لو وبس لو مستند عضويته عند المدرس بيشاور على نفس المجموعة.
+    // (الاستعلام لازم يحدد teacherId و groupId)
+    match /groupHomework/{hwId} {
+      allow get, list: if cap("content_review")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentActive()
+            && resource.data.teacherId in studentData().teacherIds
+            && notSuspendedBy(resource.data.teacherId)
+            && teacherNotAdminSuspended(resource.data.teacherId)
+            && myGroupAt(resource.data.teacherId) == resource.data.groupId);
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.groupId is string);
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid
+        && request.resource.data.get("groupId", null) == resource.data.groupId);
+    }
+
+    // الواجبات (منفصلة عن الدرجات): المدرس بينشر، والطالب بيسلّم صورة حله، والمدرس بيصحّح
+    match /homework/{hwId} {
+      allow get, list: if cap("content_review")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentActive()
+            && resource.data.teacherId in studentData().teacherIds
+            && notSuspendedBy(resource.data.teacherId)
+            && teacherNotAdminSuspended(resource.data.teacherId));
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+        && !("groupId" in request.resource.data) && request.resource.data.get("groupIds", []).size() == 0);
+      allow update, delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    // تسليم الطالب: مستند واحد لكل (واجب، طالب) id = hwId_studentId. الطالب مايقدرش يكتب درجة ولا يعدّل بعد التصحيح
+    match /homeworkSubmissions/{subId} {
+      allow get, list: if cap("content_review")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
+      allow create: if studentActive()
+        && studentDocId() == request.resource.data.studentId
+        && subId == request.resource.data.hwId + "_" + request.resource.data.studentId
+        && request.resource.data.teacherId in studentData().teacherIds
+        && notSuspendedBy(request.resource.data.teacherId)
+        && hwReachable(request.resource.data.hwId, request.resource.data.teacherId)
+        && request.resource.data.status == "submitted"
+        && !("grade" in request.resource.data) && !("feedback" in request.resource.data)
+        && request.resource.data.get("note", "").size() <= 500
+        && !("fileDeleted" in request.resource.data)
+        && request.resource.data.get("parts", 1) is int && request.resource.data.get("parts", 1) <= 5;
+      allow update: if (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentActive()
+            && studentDocId() == resource.data.studentId
+            && resource.data.status == "submitted"
+            && request.resource.data.studentId == resource.data.studentId
+            && request.resource.data.teacherId == resource.data.teacherId
+            && request.resource.data.status == "submitted"
+            && !("grade" in request.resource.data) && !("feedback" in request.resource.data)
+            && request.resource.data.get("note", "").size() <= 500
+            && !("fileDeleted" in request.resource.data)
+            && request.resource.data.get("parts", 1) is int && request.resource.data.get("parts", 1) <= 5);
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    // أجزاء ملف PDF للواجب (حد 2 ميجا مقسّم على لحد 5 مستندات). الأجزاء حجمها أقل من 700 ألف حرف
+    match /homeworkFileChunks/{cid} {
+      allow get, list: if cap("content_review")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
+      allow create: if studentActive()
+        && studentDocId() == request.resource.data.studentId
+        && request.resource.data.teacherId in studentData().teacherIds
+        && notSuspendedBy(request.resource.data.teacherId)
+        && hwReachable(request.resource.data.hwId, request.resource.data.teacherId)
+        && request.resource.data.i is int && request.resource.data.i >= 0 && request.resource.data.i < 5
+        && cid == request.resource.data.hwId + "_" + request.resource.data.studentId + "_" + string(request.resource.data.i)
+        && request.resource.data.data is string && request.resource.data.data.size() < 700000;
+      allow update: if studentActive()
+        && studentDocId() == resource.data.studentId
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.hwId == resource.data.hwId
+        && request.resource.data.i == resource.data.i
+        && get(/databases/$(database)/documents/homeworkSubmissions/$(request.resource.data.hwId + "_" + request.resource.data.studentId)).data.status == "submitted"
+        && request.resource.data.data is string && request.resource.data.data.size() < 700000;
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
+    // صورة الحل (مستند منفصل عشان قوائم التسليمات تفضل خفيفة). حد أقصى للحجم ~700 ألف حرف
+    match /homeworkImages/{subId} {
+      allow get, list: if cap("content_review")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
+      allow create: if studentActive()
+        && studentDocId() == request.resource.data.studentId
+        && request.resource.data.teacherId in studentData().teacherIds
+        && notSuspendedBy(request.resource.data.teacherId)
+        && hwReachable(request.resource.data.hwId, request.resource.data.teacherId)
+        && request.resource.data.data is string && request.resource.data.data.size() < 700000;
+      allow update: if studentActive()
+        && studentDocId() == resource.data.studentId
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.teacherId == resource.data.teacherId
+        && get(/databases/$(database)/documents/homeworkSubmissions/$(subId)).data.status == "submitted"
+        && request.resource.data.data is string && request.resource.data.data.size() < 700000;
+      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
+
     match /questionBank/{qId} {
       allow get, list: if cap("content_review") || (isTeacher() && resource.data.teacherId == request.auth.uid);
       allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
@@ -818,6 +963,39 @@ service cloud.firestore {
     }
 
     
+    /* ---------- الحضور (v23) ----------
+       كل مدرس بيسجّل حضور صفه في مستند جلسة واحد لكل (يوم + صف + مجموعة) تحت مستنده هو،
+       والتصحيحات بتتسجل في سجل مستقل جنبه. الطالب بيقرا الحضور اللي اسمه فيه بس.
+       مفيش فهارس مركبة: كل استعلام على حقل واحد (month) أو array-contains. */
+    match /attendance/{tid}/sessions/{sid} {
+      allow read: if isStaff()
+        || (isTeacher() && tid == request.auth.uid)
+        || (studentActive() && studentDocId() in resource.data.studentIds);
+      allow create, update: if isTeacher()
+        && tid == request.auth.uid
+        && request.resource.data.teacherId == tid
+        && request.resource.data.date is string && request.resource.data.date.matches("^\\d{4}-\\d{2}-\\d{2}$")
+        && request.resource.data.month is string && request.resource.data.month.matches("^\\d{4}-\\d{2}$")
+        && request.resource.data.grade is string && request.resource.data.grade.size() <= 60
+        && request.resource.data.group is string && request.resource.data.group.size() <= 60
+        && request.resource.data.savedBy is string && request.resource.data.savedBy.size() <= 80
+        && request.resource.data.entries is list && request.resource.data.entries.size() <= 120
+        && request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 120
+        && request.resource.data.counts is map
+        && request.resource.data.keys().hasOnly(["teacherId", "date", "month", "grade", "group", "entries", "studentIds", "counts", "savedBy", "savedAt", "updatedAt"]);
+      allow delete: if isOwner();
+    }
+    match /attendance/{tid}/log/{logId} {
+      allow read: if isStaff() || (isTeacher() && tid == request.auth.uid);
+      allow create: if isTeacher() && tid == request.auth.uid
+        && request.resource.data.teacherId == tid
+        && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.fromStatus in ["p", "a"]
+        && request.resource.data.toStatus in ["p", "a"]
+        && request.resource.data.keys().hasOnly(["teacherId", "byUid", "by", "at", "date", "grade", "group", "sid", "studentName", "fromStatus", "toStatus"]);
+      allow update, delete: if false;
+    }
+
     match /adminLog/{entryId} {
       allow read: if cap("log_view");
       allow create: if isStaff();

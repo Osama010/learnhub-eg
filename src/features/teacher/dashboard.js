@@ -30,13 +30,24 @@ import { serverNow } from "../../main/data.js";
 
 export let teacherCache = null;
 
+/* شريط تنقل واحد للمدرس: كل الشاشات الرئيسية ظاهرة مرة واحدة بأسمائها (من غير «المزيد» ومن غير شريطين).
+   حسابي مش هنا لأنه في الصورة/الاسم فوق (نفس الصفحة). */
+const TNAV = [
+  ["home", "🏠", "الرئيسية", "#/teacher"], ["attendance", "✋", "الحضور", "#/teacher/attendance"], ["students", "🎓", "طلابي", "#/teacher/students"],
+  ["lessons", "📚", "الدروس", "#/teacher/lessons"], ["msgs", "💬", "رسائل", "#/teacher/bulk"], ["groups", "👥", "المجموعات", "#/teacher/groups"],
+  ["homework", "📝", "الواجبات", "#/teacher/homework"], ["analytics", "📊", "التحليل", "#/teacher/analytics"], ["announcements", "📢", "الإعلانات", "#/teacher/announcements"],
+  ["follow", "🔎", "المتابعة", "#/teacher/follow"], ["reports", "📄", "التقارير", "#/teacher/reports"], ["add", "➕", "إضافة طلاب", "#/teacher/add-students"],
+];
+const TTAB_OF = { students: "students", attendance: "attendance", lessons: "lessons", bulk: "msgs", profile: "" };
 export function teacherTabs(active) {
+  const h = (typeof location !== "undefined" && location.hash) || "";
+  const byHash = TNAV.slice(5).find(([, , , g]) => h.startsWith(g));
+  const on = byHash ? byHash[0] : (active in TTAB_OF ? TTAB_OF[active] : "home");
   const myAv = (fbProfile && (fbProfile.avatar || fbProfile.photoData)) || "";
-  return platNavHtml((fbProfile && fbProfile.name) || "", myAv, "#/teacher/profile") + T("teacher.teacherTabs", { active });
+  return platNavHtml((fbProfile && fbProfile.name) || "", myAv, "#/teacher/profile") + T("teacher.teacherTabs", { on, items: TNAV });
 }
 
 export function bindTeacherTabs() {
-  document.querySelectorAll(".tab[data-g]").forEach((b) => b.onclick = () => location.hash = b.dataset.g);
   bindPlatNav();
   bindLangSync();
 }
@@ -147,7 +158,6 @@ export async function renderTeacherDash() {
   } catch (_) {}
   app.innerHTML = T("teacher.renderTeacherDash_3", { aboutTeaserHtml, addReqs, grqs, approved, bcData, broadcastBannerHtml, closing, dashGradeFilter, esc, fbProfile, fbUser, gradesOfStage, honorBoardCard, pending, stageOfGrade, studentQuizAvg, subFmtDate, subInfo, tAvatarHtml, teacherTabs, waLink, weekActs });
   bindTeacherTabs();
-  import("./backup-extras.js").then((m) => m.mountBackupReminder(document.querySelector(".pnav"))).catch(() => {});
   bindAboutTeaser();
   document.querySelectorAll("[data-glink]").forEach((el) => el.onclick = () => location.hash = el.dataset.glink);
   document.querySelectorAll("[data-req-ok]").forEach((b) => b.onclick = () => teacherAnswerAddReq(b.dataset.reqOk, true));

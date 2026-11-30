@@ -1,7 +1,7 @@
 import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { renderBell } from "./notifications.view.js";
 import { sLessonOpen } from "../../domain/reporting.js";
-import { notificationsOf } from "../../domain/progress.js";
+import { notificationsOf, soonNotifications } from "../../domain/progress.js";
 import { markStudentActiveDay } from "../../main/data.js";
 import { sTeacherName, sVisible, studentData } from "./shell.js";
 
@@ -18,7 +18,10 @@ function seenMs() {
   return m || (Date.now() - 3 * 86400000); // أول مرة: آخر 3 أيام بس
 }
 function items() {
-  return notificationsOf({ lessons: studentData.lessons, quizzes: studentData.quizzes, exams: studentData.exams, ann: studentData.ann, live: studentData.live, sinceMs: seenMs(), nowMs: Date.now(), visible: sVisible, lessonOpen: sLessonOpen, teacherName: sTeacherName, limit: 15 });
+  const base = notificationsOf({ lessons: studentData.lessons, quizzes: studentData.quizzes, exams: studentData.exams, ann: studentData.ann, live: studentData.live, sinceMs: seenMs(), nowMs: Date.now(), visible: sVisible, lessonOpen: sLessonOpen, teacherName: sTeacherName, limit: 15 });
+  let soon = [];
+  try { soon = soonNotifications({ lessons: studentData.lessons, exams: studentData.exams, nowMs: Date.now(), sinceMs: seenMs(), visible: sVisible, teacherName: sTeacherName }); } catch (_) {}
+  return soon.concat(base);
 }
 function markSeen() {
   const now = Date.now();

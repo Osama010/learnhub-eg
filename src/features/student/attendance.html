@@ -1,0 +1,26 @@
+<!-- قوالب شاشة حضور الطالب. -->
+<!-- @@ student.attLoading |  -->
+<div class="spin">بنحمل حضورك...</div>
+<!-- @@ student.attError | e,esc -->
+<div class="card"><b>مشكلة في تحميل الحضور</b><p class="muted">${esc((e && e.message) || e)}</p>
+  <div class="btnrow"><button type="button" class="btn" onclick="location.reload()">تحديث الصفحة</button></div>
+</div>
+<!-- @@ student.attPage | closing,esc,monthLabel,overall,rate,recentHtml,studentTabs -->
+<div class="hdr"><h1>🙋 حضوري</h1><p class="muted u-fs135px">متابعة حضورك في حصص مدرسيك.</p></div>
+${studentTabs("attendance")}
+<div class="card center">
+  <div style="font-size:44px; font-weight:800; color:#0f766e;">${rate.pct}%</div>
+  <div class="muted">حضورك في ${monthLabel} — ${rate.present} من ${rate.total} ${rate.total === 1 ? "حصة" : "حصص"}</div>
+  ${rate.streak ? `<div class="chip" style="margin-top:10px;">🔥 ${rate.streak} حصة متتالية من غير غياب</div>` : ""}
+  <div class="muted u-fs125px u-mt6px">إجمالي حضورك: ${overall.pct}% (${overall.present} من ${overall.total} ${overall.total === 1 ? "حصة" : "حصص"})</div>
+</div>
+<div class="card">
+  <b style="display:block; margin-bottom:8px;">آخر الحصص</b>
+  ${recentHtml}
+</div>
+<div class="card" style="background:#f0fdfa; border:1.5px solid #99f6e4;">
+  <b>💪 استمر!</b>
+  <div class="u-fs14px u-mt4px" style="color:#0f766e;">الحضور المنتظم بيرفع مستواك — اللي بيحضر كل الحصص بيخلص المنهج أسرع ونتيجته أحسن.</div>
+  <div class="muted u-fs125px u-mt6px">لو فيه غياب متسجل بالغلط، كلّم مدرسك من صفحة المدرس.</div>
+</div>
+${closing()}

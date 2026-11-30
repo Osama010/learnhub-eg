@@ -41,7 +41,7 @@ export function sStreak() {
 }
 
 /* الأوسمة: بتتحسب من بيانات الطالب نفسها — مشاهدات وكويزات ناجحة وسلسلة الأيام */
-function sBadges() {
+export function sBadges() {
   return badgesOf({
     watched: watchedCountOf(studentData.lessons, sWatchedSet()),
     passed: passedCountOf(studentData.attempts),

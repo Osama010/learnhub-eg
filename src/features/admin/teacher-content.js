@@ -128,7 +128,12 @@ export async function adminStudents() {
   if (trBtn) trBtn.onclick = () => { location.hash = "#/admin/transfer"; };
   document.getElementById("af-t").onchange = (e) => { adminFilter.teacher = e.target.value; adminStudents(); };
   document.getElementById("af-s").onchange = (e) => { adminFilter.status = e.target.value; adminStudents(); };
-  document.getElementById("af-q").oninput = (e) => { adminFilter.q = e.target.value.trim(); adminStudents(); };
+  // البحث بقى صندوق واحد جوه الشاشة: بيفلتر الجدول نفسه (اسم أو إيميل) — مفيش صندوق تاني
+  import("../../shared/quick-search.js").then((m) => {
+    m.setInlineTableHandler((q) => { adminFilter.q = String(q || "").trim(); adminStudents(); });
+    const inp = document.getElementById("qs-inline-in");
+    if (inp && inp.value !== (adminFilter.q || "")) inp.value = adminFilter.q || "";
+  }).catch(() => {});
   document.querySelectorAll("[data-grq-ok]").forEach((b) => b.onclick = () => adminAnswerGradeReq(b.dataset.grqOk, true));
   document.querySelectorAll("[data-grq-no]").forEach((b) => b.onclick = () => adminAnswerGradeReq(b.dataset.grqNo, false));
   document.querySelectorAll("[data-sv]").forEach((b) => b.onclick = () => adminShowStudent(b.dataset.sv));

@@ -1,14 +1,6 @@
 <!-- قوالب الواجهة لموديول features/teacher/dashboard.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
-<!-- @@ teacher.teacherTabs | active -->
-<div class="tabs">
-    <button type="button" class="tab ${active === "analytics" ? "active" : ""}" data-g="#/teacher/analytics">التحليل 📊</button>
-    <button type="button" class="tab ${active === "students" ? "active" : ""}" data-g="#/teacher">طلابي</button>
-    <button type="button" class="tab ${active === "lessons" ? "active" : ""}" data-g="#/teacher/lessons">الدروس والكويزات</button>
-    <button type="button" class="tab ${active === "ann" ? "active" : ""}" data-g="#/teacher/announcements">الإعلانات</button>
-    <button type="button" class="tab ${active === "bulk" ? "active" : ""}" data-g="#/teacher/bulk">رسالة لصف</button>
-    <button type="button" class="tab ${active === "follow" ? "active" : ""}" data-g="#/teacher/follow">متابعة الطلاب</button>
-    <button type="button" class="tab ${active === "reports" ? "active" : ""}" data-g="#/teacher/reports">التقارير</button>
-  </div>
+<!-- @@ teacher.teacherTabs | on,items -->
+<nav class="tnav" aria-label="تنقل المدرس">${items.map(([k, ic, t, g]) => `<a class="tnav-i${on === k ? " on" : ""}" href="${g}"${on === k ? ' aria-current="page"' : ""}><span aria-hidden="true">${ic}</span>${t}</a>`).join("")}</nav>
 <!-- @@ teacher.honorBoardCard | esc,g,medalStyle,pts,tAvatarHtml,top -->
 <h3 class="u-fs15px-m12px04px">${esc(g)}</h3>
       ${top.map((s, i) => `<div class="btnrow" style="justify-content:space-between; padding:6px 4px; border-bottom:1px solid var(--border, #e2e8f0);">
@@ -47,8 +39,8 @@
       </div>`;
     })()}
     ${teacherTabs("students")}
+    <div class="statcards tdash-stats">
     ${(fbProfile && (fbProfile.stages || []).length) ? `
-    <div class="statcards">
       ${(fbProfile.stages).map((st) => {
         const icons = { "ابتدائي": "🎒", "إعدادي": "📗", "ثانوي": "🎓" };
         const names = { "ابتدائي": "الابتدائية", "إعدادي": "الإعدادية", "ثانوي": "الثانوية" };
@@ -59,8 +51,7 @@
         }).filter(Boolean).join(" · ");
         return `<div class="statcard u-curpointer" data-glink="#/teacher/lessons/${encodeURIComponent(st)}" title="اضغط لعرض دروس المرحلة"><div class="u-fs26px">${icons[st] || "📚"}</div><div class="lbl">المرحلة ${names[st] || st}</div><div class="num u-fs20px">${count} طالب</div><div class="muted u-fs12px">${gradeCounts || "—"}</div></div>`;
       }).join("")}
-    </div>` : ""}
-    <div class="statcards">
+    ` : ""}
       <div class="statcard"><div class="num">${approved.length}</div><div class="lbl">طلابك</div></div>
       <div class="statcard"><div class="num">${pending.length}</div><div class="lbl">طلبات جديدة</div></div>
     </div>
@@ -86,7 +77,7 @@
     ${pending.length ? `
     <div class="card">
       <h2 class="u-fs18px-mt0">طلبات تسجيل جديدة (${pending.length})</h2>
-      <table class="ttable resp">
+      <table class="ttable resp compact">
         <thead><tr><th>الاسم</th><th>السنة</th><th>الموبايل</th><th>ولي الأمر</th><th>الإيميل</th><th>إجراءات</th></tr></thead>
         <tbody>
           ${pending.map((s) => `<tr>
@@ -113,7 +104,7 @@
           ${[...new Set(((fbProfile && fbProfile.stages) || []).flatMap((st) => gradesOfStage(st)))].map((g) => `<option value="${esc(g)}" ${dashGradeFilter === g ? "selected" : ""}>${esc(g)}</option>`).join("")}
         </select>
       </div>` : ""}
-      <table class="ttable resp">
+      <table class="ttable resp compact">
         <thead><tr><th>الاسم</th><th>السنة</th><th>ولي الأمر</th><th>تقدمه</th><th>إجراءات</th></tr></thead>
         <tbody>
           ${approved.length ? approved.filter((s) => !dashGradeFilter || s.grade === dashGradeFilter).map((s) => {
@@ -123,12 +114,12 @@
             return `<tr>
               <td data-h="الاسم">${tAvatarHtml(s)}<a href="javascript:void(0)" data-spop="${s.id}" class="u-cvarprimarydark-fw700">${esc(s.name)}</a>${s.addedBy ? ' <span class="chip">➕ أضفته أنت</span>' : ""}${sus ? ` <span class="chip red">⛔ موقوف عن محتواك</span>` : ""}</td><td data-h="السنة">${esc(s.grade || "—")}</td><td class="ltr" data-h="ولي الأمر">${esc(s.parentPhone || "غير مسجل")}</td><td data-h="تقدمه">${prog}</td>
               <td>
-                <div class="btnrow">
+                <div class="btnrow stu-act">
                   <a class="btn sm green" target="_blank" href="${waLink(s.phone, "أهلاً " + s.name + "، معاك مدرسك من منصة الدروس.")}">واتساب</a>
                   <button type="button" class="btn sm ghost" data-snotes="${s.id}">📝 ملاحظات</button>
                   <button type="button" class="btn sm ghost" data-rs="${s.id}">${/@phone\.elmestar\.app$/.test(s.email || "") ? "🔑 باسورد مؤقت جديد" : s.addedBy ? "📧 إعادة إرسال لينك الباسورد" : "إعادة ضبط الباسورد"}</button>
                   ${sus ? `<button type="button" class="btn sm" data-us="${s.id}">▶️ إلغاء الإيقاف</button>` : `<button type="button" class="btn sm ghost" data-ss="${s.id}">⛔ إيقاف مؤقت</button>`}
-                  <button type="button" class="btn sm red" data-dl="${s.id}">حذف نهائي</button>
+                  <button type="button" class="btn sm ghost danger" data-dl="${s.id}">🗑️ حذف نهائي</button>
                 </div>
               </td>
             </tr>`;

@@ -10,7 +10,6 @@
       <div class="fact">${esc((fbProfile && fbProfile.grade) || "")}</div>
     </div>
     ${studentTabs("quiz")}
-    ${termTabsHtml(sTerm())}
     ${sMistakesCardHtml()}
     <div class="card">
       <h2 class="u-fs18px-mt0">الكويزات (${quizzes.length})</h2>
@@ -22,7 +21,7 @@
           return `<div class="card u-m0">
             <b class="u-fs15px">${esc(q.title || "")}</b>
             ${lesson ? `<div class="u-m4px0"><span class="chip">🔗 ${esc(lesson.title || "")}</span></div>` : `<div class="muted u-fs12px-m4px0">كويز عام</div>`}
-            <div class="muted u-fs12px-m4px0">📝 ${(q.questions || []).length} سؤال · ${esc(q.subject || "")}</div>
+            <div class="muted u-fs12px-m4px0">📝 <span>${(q.questions || []).length} سؤال</span> · <span>${esc(q.subject || "")}</span></div>
             ${att ? `<div class="muted u-fs12px-m4px0">نتيجتك: ${att.score} من ${att.total} (${pct}%)</div>` : ""}
             <div class="btnrow">${sQuizBtnHtml(q, att)}</div>
           </div>`;

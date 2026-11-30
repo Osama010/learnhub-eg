@@ -85,6 +85,20 @@ export function notificationsOf({ lessons, quizzes, exams, ann, live, sinceMs, n
   return out.sort((a, b) => b.ms - a.ms).slice(0, limit || 20);
 }
 
+/** تنبيهات "قريب": امتحان بيفتح أو بيقفل، أو درس هينزل، خلال 3 أيام. من الداتا المحمّلة بس (من غير سيرفر).
+ *  isNew بس لو الموعد خلال 24 ساعة (عشان العداد ما يتملاش)، والباقي بيظهر في القايمة من غير عداد. */
+export function soonNotifications({ lessons, exams, nowMs, sinceMs, visible, teacherName }) {
+  const out = [], H = 3600000, win = 72 * H;
+  const push = (kind, item, ms, title, href) => { if (ms > nowMs && ms - nowMs <= win) out.push({ kind: "soon", id: kind + ":" + item.id, ms, isNew: ms - nowMs <= 24 * H && (sinceMs || 0) < ms - 24 * H, title: title + " · " + (ms - nowMs <= 24 * H ? "خلال " + Math.max(1, Math.round((ms - nowMs) / H)) + " ساعة" : "بعد " + Math.round((ms - nowMs) / (24 * H)) + " أيام"), href, teacher: teacherName(item.teacherId) || item.teacherName || "" }); };
+  (exams || []).filter((e) => visible(e) && !e.closed).forEach((e) => {
+    const o = tsMs(e.openAt), c = tsMs(e.closeAt);
+    if (o > nowMs) push("open", e, o, "امتحان «" + (e.title || "") + "» بيفتح", "#/student/upcoming");
+    else if (c > nowMs) push("close", e, c, "امتحان «" + (e.title || "") + "» بيقفل", "#/student/exam/" + e.id);
+  });
+  (lessons || []).filter(visible).forEach((l) => push("lesson", l, tsMs(l.publishAt), "درس «" + (l.title || "") + "» هينزل", "#/student/upcoming"));
+  return out.sort((a, b) => a.ms - b.ms);
+}
+
 /** هل الطالب خلّص كورس مدرس؟ (marked = المدرس أعلن إن الكورس اكتمل، وبدونه مفيش شهادة). كل دروس المدرس المفتوحة اتشافت، وكل كويزاته اتعدت (50% أو أكتر). لازم يكون في درس واحد على الأقل. */
 export function courseCompletion({ lessons, quizzes, attempts, watchedIds, teacherId, lessonOpen, visible, marked }) {
   const ok = (x) => x && x.teacherId === teacherId && (!visible || visible(x));

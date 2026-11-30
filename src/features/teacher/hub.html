@@ -1,0 +1,47 @@
+<!-- قوالب الواجهة لموديول features/teacher/hub.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
+<!-- @@ teacher.renderTeacherHub |  -->
+<div class="spin">بنحمل لوحتك...</div>
+<!-- @@ teacher.renderTeacherHub_2 | aboutTeaserHtml,bcData,broadcastBannerHtml,closing,esc,fbProfile,m,more,teacherTabs,today,waLink -->
+    <div class="hdr"><h1>أهلاً ${esc((fbProfile && fbProfile.name) || "")} 👋</h1><div class="fact">النهارده · ${esc(today)}</div></div>
+    ${teacherTabs("home")}
+    ${broadcastBannerHtml(bcData, "teacher")}
+    <div class="card th-main">
+      <div class="btnrow" style="justify-content:space-between; align-items:center;">
+        <div><h2 class="u-fs18px-mt0">✋ حضور النهارده</h2>
+          <div class="muted u-fs13px">${m.classes.length ? "اتسجّل حضور " + m.doneCount + " من " + m.classes.length + " فصل" : "لسه مفيش طلاب مقبولين"}</div></div>
+        <a class="btn" href="#/teacher/attendance">سجّل الحضور</a>
+      </div>
+    </div>
+    <div class="statcards" style="grid-template-columns:repeat(3,1fr);">
+      <div class="statcard"><div class="num">${m.approvedCount}</div><div class="lbl">طالب مقبول</div></div>
+      <div class="statcard ${m.late.length ? "amber" : ""}"><div class="num">${m.late.length}</div><div class="lbl">محتاجين متابعة</div></div>
+      <div class="statcard ${m.pending ? "red" : ""}"><div class="num">${m.pending}</div><div class="lbl">طلبات انضمام</div></div>
+    </div>
+    ${m.pending ? `<div class="card lcard u-bord4pxsolidvarprimary"><b>🔔 عندك ${m.pending} طلب انضمام مستني ردك</b> <a class="btn small" href="#/teacher/students">افتح طلابي وردّ</a></div>` : ""}
+    <div class="card">
+      <div class="btnrow" style="justify-content:space-between; align-items:center;"><h2 class="u-fs18px-mt0">🔔 محتاجين متابعة</h2>
+        ${m.classes.length > 1 ? `<select id="th-grade" aria-label="فلتر الفصل"><option value="">كل الفصول</option>${m.classes.map((c) => `<option value="${esc(c.grade)}">${esc(c.grade)}</option>`).join("")}</select>` : ""}
+      </div>
+      <div id="th-late"></div>
+      <a class="btn small ghost" href="#/teacher/follow">كل قايمة المتابعة</a>
+    </div>
+    <div class="card" id="th-digest-card">
+      <h2 class="u-fs18px-mt0">📊 خلاصة الأسبوع</h2>
+      <div id="th-digest"><div class="muted u-fs13px">بنجهّز الخلاصة...</div></div>
+    </div>
+    <h2 class="hub-h">🏫 فصولي</h2>
+    <div class="hub-subjects">${m.classes.map((c) => `
+      <div class="hub-subj th-class" style="--sc:${c.done ? "var(--green, #16a34a)" : "var(--amber, #f59e0b)"}; --scbg:var(--primary-soft);">
+        <span class="hub-st"><b>${esc(c.grade)}</b><span class="muted u-fs12px">${c.count} طالب${c.late ? " · " + c.late + " محتاج متابعة" : ""}</span></span>
+        <span class="u-fs13px">${c.done ? "✅ حضور النهارده: " + c.present + " حاضر، " + c.absent + " غايب" : "⏳ لسه ما اتسجّلش حضور النهارده"}</span>
+        <span class="btnrow"><button type="button" class="btn small" data-tatt="${esc(c.grade)}">${c.done ? "عدّل الحضور" : "سجّل الحضور"}</button><a class="btn small ghost" href="#/teacher/students">الطلاب</a></span>
+      </div>`).join("") || `<div class="card center muted">لسه مفيش فصول. ضيف طلاب من «طلابي».</div>`}</div>
+    ${aboutTeaserHtml()}
+    ${closing()}
+<!-- @@ teacher.hubLateRows | esc,rows,waLink -->
+${rows.length ? rows.slice(0, 3).map((r) => `<div class="hub-task"><span class="hub-tt"><b>${esc(r.name)}</b><span class="muted u-fs12px">${esc(r.grade)} · آخر نشاط: ${esc(r.label)}</span></span>${r.valid ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(waLink(r.to, r.text))}">واتساب</a>` : `<span class="muted u-fs12px">مفيش رقم</span>`}</div>`).join("") : `<div class="muted" style="padding:8px 0;">كل الطلاب شغالين ✅</div>`}
+
+<!-- @@ teacher.hubDigest | esc,absent,dropped,waLink -->
+${[["🚫 غابوا الأسبوع ده", absent], ["📉 مستواهم في الكويزات نزل", dropped]].map(([title, rows]) => `
+<div class="hub-dg"><div class="hub-dgt">${title} <span class="muted u-fs12px">(${rows.length})</span></div>
+${rows.length ? rows.slice(0, 5).map((r) => `<div class="hub-task"><span class="hub-tt"><b>${esc(r.name)}</b><span class="muted u-fs12px">${esc(r.grade)} · ${esc(r.detail)}</span></span>${r.valid ? `<a class="btn small" target="_blank" rel="noopener" href="${esc(waLink(r.to, r.text))}">واتساب ولي الأمر</a>` : `<span class="muted u-fs12px">مفيش رقم</span>`}</div>`).join("") + (rows.length > 5 ? `<div class="muted u-fs12px" style="padding:4px 0;">و ${rows.length - 5} كمان في قايمة المتابعة</div>` : "") : `<div class="muted u-fs13px" style="padding:6px 0;">محدش ✅</div>`}</div>`).join("")}

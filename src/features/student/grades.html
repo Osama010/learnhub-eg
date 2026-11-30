@@ -16,16 +16,16 @@
     </div>
     <div class="card">
       <h2 class="u-fs18px-mt0">سجل الكويزات والامتحانات</h2>
-      ${atts.length ? `<div class="u-overauto"><table class="ttable">
+      ${atts.length ? `<div class="u-overauto"><table class="ttable resp">
         <thead><tr><th>الاختبار</th><th>النوع</th><th>الدرجة</th><th>النسبة</th><th>آخر محاولة</th></tr></thead>
         <tbody>${atts.map((a) => {
           const pct = a.total > 0 ? Math.round((a.score / a.total) * 100) : 0;
           return `<tr>
-            <td>${esc(nameFor(a))}</td>
-            <td>${a.examId ? "امتحان" : "كويز"}</td>
-            <td>${a.score} من ${a.total}</td>
-            <td><span class="chip ${pct >= 85 ? "green" : pct >= 50 ? "amber" : "red"}">${pct}%</span></td>
-            <td>${a.updatedAt ? fmtTs(a.updatedAt) : "—"}</td>
+            <td data-h="الاختبار">${esc(nameFor(a))}</td>
+            <td data-h="النوع">${a.examId ? "امتحان" : "كويز"}</td>
+            <td data-h="الدرجة">${a.score} من ${a.total}</td>
+            <td data-h="النسبة"><span class="chip ${pct >= 85 ? "green" : pct >= 50 ? "amber" : "red"}">${pct}%</span></td>
+            <td data-h="آخر محاولة">${a.updatedAt ? fmtTs(a.updatedAt) : "—"}</td>
           </tr>`;
         }).join("")}</tbody>
       </table></div>` : `<p class="muted center">لسه ما حليتش أي كويز أو امتحان. ابدأ من تاب "الكويزات والامتحانات".</p>`}

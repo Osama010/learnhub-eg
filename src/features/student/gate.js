@@ -15,7 +15,7 @@ import { studentGateView } from "./gate.presenter.js";
    أول دخول بعد القبول: إيميل + الرقم السري → يختار باسورده → دخول عادي.
    لو عنده حساب Auth من غير باسورد معروف، الرقم السري بيأكد هويته. */
 
-export async function renderStudentHome() {
+export async function renderStudentHome(view) {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   const gate = studentGateView({ role: fbRole, profile: fbProfile });
   if (gate.view === "force-password") return renderForcePasswordChange();
@@ -50,5 +50,6 @@ export async function renderStudentHome() {
   }
   // طالب قديم من غير رقم ولي أمر؟ شاشة إلزامية قبل أي صفحة تانية لحد ما يسجله
   if (gate.view === "parent-phone") return renderParentPhoneGate();
-  return renderStudentDash();
+  if (view === "lessons") return renderStudentDash();
+  return (await import("./hub.js")).renderStudentHub();
 }

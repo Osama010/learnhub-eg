@@ -11,11 +11,7 @@
     </div>
     ${studentTabs("lessons")}
     ${termTabsHtml(sTerm())}
-    ${broadcastBannerHtml(bcData, "student")}
-    ${sRankCardHtml(myRank)}
     ${continueHtml}
-    ${sBadgesCardHtml()}
-    <div id="hb-anchor"></div>
     ${lockedTeachers.map((t) => `
     <div class="card lcard u-bord4pxsolidvarred-bgvarredbgfef2f2">
       <b>🔒 ${esc(t.subject ? t.subject + " · " : "")}${esc(t.name || "مدرس")}</b>
@@ -26,11 +22,6 @@
       <b>⛔ ${esc(t.subject ? t.subject + " · " : "")}${esc(t.name || "مدرس")}</b>
       <div class="muted u-fs13px-mt4px">المدرس ده متوقف مؤقتًا من إدارة المنصة — محتواه هيظهر تاني تلقائيًا أول ما يرجع. محتوى باقي مدرسيك شغال عادي.</div>
     </div>`).join("")}
-    ${annVisible.slice(0, 2).map((a) => `
-    <div class="card lcard u-bord4pxsolidvarprimary"><b>📢 ${esc(a.text || "")}</b>
-      <div class="muted u-fs12px">${sTeacherChip(a.teacherId, a.teacherName)}${a.createdAt ? " · " + fmtTs(a.createdAt) : ""}</div>
-    </div>`).join("")}
-    ${sReminderHtml(lessons, quizzesVis)}
     ${gkeys.length ? gkeys.map((k) => {
       const g = groups[k];
       const col = sSubjColor(g.subj);

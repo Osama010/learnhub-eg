@@ -1,0 +1,70 @@
+<!-- قوالب الواجهة لموديول features/student/hub.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
+<!-- @@ student.renderStudentHub | aboutTeaserHtml,adminLockedTeachers,annVisible,avgs,badges,bcData,broadcastBannerHtml,closing,cont,esc,fmtTs,ico,kpi,lessons,lockedTeachers,myRank,quizzesVis,s,sAvatarHtml,sColor,sIcon,sRankCardHtml,sReminderHtml,sTeacherChip,sTerm,studentTabs,subjects,taskSubjects,tasks,termTabsHtml,tools,upList,week -->
+<div class="h3">
+    <div class="h3-hi"><h1 style="display:flex; align-items:center; gap:10px;">${sAvatarHtml(40)} أهلاً ${esc(s.name || "")}</h1><span class="muted">${esc(s.grade || "")}</span></div>
+    ${studentTabs("home")}
+    ${broadcastBannerHtml(bcData, "student")}
+    <div class="h3-kpis">${kpi.map((k) => `<div class="h3-kpi"><span class="h3-ic">${ico(k.ic)}</span><div><b${k.id ? ` id="${k.id}"` : ""}>${esc(k.v)}</b><span>${esc(k.l)}</span></div></div>`).join("")}</div>
+    ${cont ? `<a class="h3-cont" href="#/student/lesson/${encodeURIComponent(cont.lesson.id)}">
+      <span class="h3-pl">${ico("play")}</span>
+      <span class="h3-ct"><small>${cont.resumed ? "كمّل من حيث وقفت" : "ابدأ من هنا"} · ${esc(cont.subj)}</small><b>${esc([cont.lesson.unit ? "الوحدة " + cont.lesson.unit : "", cont.lesson.lessonNum ? "الدرس " + cont.lesson.lessonNum : "", cont.lesson.title].filter(Boolean).join(" · "))}</b></span>
+      <span class="h3-go">افتح الدرس</span>
+    </a>` : ""}
+    ${lockedTeachers.map((t) => `<div class="card lcard u-bord4pxsolidvarred-bgvarredbgfef2f2"><b>🔒 ${esc(t.subject ? t.subject + " · " : "")}${esc(t.name || "مدرس")}</b><div class="muted u-fs13px-mt4px">تم إيقاف وصولك لمحتوى هذا المدرس. محتوى باقي مدرسيك شغال عادي.</div></div>`).join("")}
+    ${adminLockedTeachers.map((t) => `<div class="card lcard u-bord4pxsolidvarred-bgvarredbgfef2f2"><b>⛔ ${esc(t.subject ? t.subject + " · " : "")}${esc(t.name || "مدرس")}</b><div class="muted u-fs13px-mt4px">المدرس ده متوقف مؤقتًا من إدارة المنصة — محتواه هيظهر تاني تلقائيًا أول ما يرجع. محتوى باقي مدرسيك شغال عادي.</div></div>`).join("")}
+    <div class="h3-seg" role="tablist"><button type="button" class="h3-segb on" data-seg="today">📅 النهارده</button><button type="button" class="h3-segb" data-seg="subj">📚 موادي</button><button type="button" class="h3-segb" data-seg="me">🏆 درجاتي وأدواتي</button></div>
+    <div class="h3-sec on" data-sec="today">
+    <div class="h3-main">
+      <div class="h3-col">
+        <div class="h3-box"><div class="h3-h"><h3>${ico("cal")} أسبوعي</h3><small>السبت للجمعة</small></div>
+          <div class="h3-week">${week.map((d) => `<div class="h3-day${d.today ? " td" : ""}"><b>${d.name}</b><i>${d.n}</i>${d.evs.map((e) => `<span class="h3-ev" style="--c:${sColor(e.subj)[0]}; --cb:${sColor(e.subj)[1]};">${esc(e.kind)}</span>`).join("")}</div>`).join("")}</div>
+          <div class="h3-h" style="margin-top:12px"><h3>${ico("chk")} خطة النهارده</h3><small>من كل موادك</small></div>
+          ${taskSubjects.length > 1 ? `<div class="hub-chips"><button type="button" class="chip hub-chip on" data-hf="">الكل</button>${taskSubjects.map((x) => `<button type="button" class="chip hub-chip" data-hf="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}
+          ${tasks.length ? tasks.map((t, i) => `<div class="h3-task" data-hs="${esc(t.subj)}" style="--c:${sColor(t.subj)[0]}; --cb:${sColor(t.subj)[1]};"><span class="h3-ic">${ico(t.kind === "quiz" || t.kind === "retry" ? "chk" : t.kind === "review" ? "redo" : "book")}</span><span class="h3-tt"><b>${esc(t.title)}</b><span class="muted">${esc(t.subj)} · ${esc(t.why)}</span></span><a class="h3-pill${i ? "" : " on"}" href="${esc(t.href)}">${t.kind === "lesson" || t.kind === "review" ? "افتح" : "ابدأ"}</a></div>`).join("") : `<div class="muted" style="padding:8px 0;">كل المتاح خلص. استنى دروس وكويزات جديدة من مدرسيك 👏</div>`}
+        </div>
+      </div>
+      <div class="h3-col">
+        <div id="hb-live"></div>
+        <div class="h3-box"><div class="h3-h"><h3>${ico("cal")} القادم</h3><small>أقرب المواعيد</small></div>
+          ${upList.length ? upList.map((u) => `<div class="h3-li"><span class="h3-d${u.urgent ? " u" : ""}">${esc(u.text)}</span><span class="h3-tag" style="--c:${sColor(u.subj)[0]}; --cb:${sColor(u.subj)[1]};">${esc(u.subj)}</span><span>${esc(u.label)}</span></div>`).join("") : `<div class="muted" style="padding:6px 0;">مفيش مواعيد قريبة.</div>`}
+          <a class="h3-lk" href="#/student/upcoming">كل القادم</a>
+        </div>
+        <div class="h3-box"><div class="h3-h"><h3>${ico("mega")} الإعلانات</h3><small>${annVisible.length ? annVisible.length + " من مدرسينك" : ""}</small></div>
+          ${annVisible.length ? annVisible.slice(0, 2).map((a) => `<div class="h3-ann">${ico("mega")}<div><b>${sTeacherChip(a.teacherId, a.teacherName)}</b><div class="muted">${esc(a.text || "")}${a.createdAt ? " · " + fmtTs(a.createdAt) : ""}</div></div></div>`).join("") : `<div class="muted" style="padding:6px 0;">مفيش إعلانات جديدة.</div>`}
+          <a class="h3-lk" href="#/student/ann">كل الإعلانات</a>
+        </div>
+      </div>
+    </div>
+    </div>
+    <div class="h3-sec" data-sec="subj">
+    <div class="h3-h h3-sech"><h3>${ico("book")} موادي</h3><small>دوس على المادة تفتح دروسها</small></div>
+    ${subjects.length ? `<div class="h3-subjects">${subjects.map((c) => `
+    <button type="button" class="h3-subj" data-sk="${esc(c.key)}" style="--c:${sColor(c.subj)[0]}; --cb:${sColor(c.subj)[1]};">
+      <span class="h3-srow"><span class="h3-ic">${sIcon(c.subj)}</span><span class="h3-sn"><b>${esc(c.subj)}</b><span class="muted">${esc(c.tname)}</span></span><span class="h3-ring" style="--p:${c.pct};"><span>${c.pct}%</span></span></span>
+      <span class="h3-nx">شوفت ${c.watched} من ${c.total} درس${c.quizTotal ? " · خلصت " + c.quizDone + " من " + c.quizTotal + " كويز" : ""}</span>
+      <span class="h3-nx">${c.next ? "الجاي: <b>" + esc(c.next.title) + "</b>" : "خلصت كل الدروس المتاحة ✅"}</span>
+      <span class="h3-sf"><span class="h3-nx">درجتي ${avgs.per[c.subj] != null ? "<b>" + avgs.per[c.subj] + "%</b>" : "—"}</span><span class="h3-open">افتح</span></span>
+    </button>`).join("")}</div>` : `<div class="card center"><div class="u-fs44px">📚</div><h2 class="u-fs20px-m8px0">لسه مفيش دروس ليك</h2><p class="muted">أول ما مدرسك ينزل دروس لصفك هتظهر هنا.</p></div>`}
+    </div>
+    <div class="h3-sec" data-sec="me">
+    <div class="h3-bottom">
+      <div class="h3-box"><div class="h3-h"><h3>${ico("chart")} درجاتي</h3><small>متوسط الكويزات</small></div>
+        ${Object.keys(avgs.per).length ? Object.keys(avgs.per).map((k) => `<div class="h3-gr" style="--c:${sColor(k)[0]}; --cb:${sColor(k)[1]};"><span class="h3-tag">${esc(k)}</span><span class="h3-bar"><i style="width:${avgs.per[k]}%"></i></span><b>${avgs.per[k]}%</b></div>`).join("") : `<div class="muted" style="padding:6px 0;">لسه ما حليتش كويزات.</div>`}
+        <a class="h3-lk" href="#/student/grades">كل درجاتي</a>
+      </div>
+      <div class="h3-box"><div class="h3-h"><h3>${ico("redo")} أدواتي</h3><small>كلها ظاهرة</small></div>
+        <div class="h3-tools">${tools.map((t) => `<a class="h3-tool" href="${t.h}"><span class="h3-ic">${ico(t.ic)}</span>${t.t}</a>`).join("")}</div>
+      </div>
+      <div class="h3-box"><div class="h3-h"><h3>${ico("cup")} أوسمتي</h3><small>${badges.filter((b) => b.got).length} من ${badges.length}</small></div>
+        <div class="h3-badges">${badges.map((b) => `<span class="h3-bd${b.got ? "" : " off"}" title="${esc(b.name + " · " + b.desc)}"><span class="h3-ic">${ico(b.ic)}</span><span>${esc(b.name)}</span></span>`).join("")}</div>
+      </div>
+    </div>
+    <div class="h3-extra">
+      ${sRankCardHtml(myRank)}
+      <div id="hb-anchor"></div>
+      ${sReminderHtml(lessons, quizzesVis)}
+    </div>
+    </div>
+    ${aboutTeaserHtml()}
+    ${closing()}
+</div>

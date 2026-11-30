@@ -440,7 +440,7 @@ const root = path.resolve(__dirname, "..");
       ok(ctp.certFileName("أحمد علي/س").endsWith(".pdf") && !/[\\/:*?"<>|\s]/.test(ctp.certFileName("أحمد علي/س")) && ctp.certShareText(" منى ").includes("منى") && ctp.signStyle("علي").slant < 0 && ctp.signStyle("علي").slant === ctp.signStyle("علي").slant && ctp.certClean({ name: "x", sign: "ي".repeat(90) }).sign.length === 40, "اسم الملف ونص الرسالة وشكل التوقيع"); }
     ok(fsx.readFileSync(root + "/src/features/teacher/backup.html", "utf8").includes("bk-json") && ["follow", "parent-report", "certificate", "backup"].every((n) => fsx.readFileSync(root + "/src/templates.json", "utf8").includes("features/teacher/" + n)), "القوالب متسجلة");
     const rt = fsx.readFileSync(root + "/src/core/router.js", "utf8");
-    ok(rt.includes("#/teacher/follow") && rt.includes("#/teacher/preport/") && rt.includes("#/teacher/cert/") && fsx.readFileSync(root + "/src/features/teacher/dashboard.html", "utf8").includes("#/teacher/follow"), "الراوتر والتاب");
+    ok(rt.includes("#/teacher/follow") && rt.includes("#/teacher/preport/") && rt.includes("#/teacher/cert/") && fsx.readFileSync(root + "/src/features/teacher/hub.js", "utf8").includes("#/teacher/follow"), "الراوتر والتاب");
   }
   const tp = await import(root + "/src/features/admin/teachers.presenter.js");
   ok(tp.presentTeacherForm({ name: "", }).error === "اكتب اسم المدرس.", "مدرس بلا اسم");

@@ -19,7 +19,6 @@
 
     <div class="hdr"><h1>القادم 🗓️</h1><div class="fact">الدروس والامتحانات اللي ليها معاد قريب، مرتبة بأقرب معاد</div></div>
     ${studentTabs("upcoming")}
-    ${termTabsHtml(sTerm())}
     <div class="card">
       <h2 class="u-fs18px-mt0">دروس هتنزل قريب (${lessons.length})</h2>
       ${lessons.length ? `<div style="display:grid; gap:12px; margin-top:12px;">${lessons.map(sUpLessonCard).join("")}</div>` : `<p class="muted center u-mt12px">مفيش دروس مجدولة دلوقتي.</p>`}

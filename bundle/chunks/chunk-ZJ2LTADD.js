@@ -1,0 +1,1 @@
+var o=[{id:"parent",label:"\u0648\u0644\u064A \u0627\u0644\u0623\u0645\u0631"},{id:"student",label:"\u0627\u0644\u0637\u0627\u0644\u0628"}],n=t=>t==="student"?"student":"parent",r=(t,e)=>String((n(e)==="student"?t.phone:t.parentPhone)||"").trim(),p=t=>String(t||"").replace(/\D/g,"").length>=10;export{o as a,n as b,r as c,p as d};

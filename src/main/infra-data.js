@@ -8,6 +8,9 @@ import * as comments from "../infrastructure/firebase/comments.js";
 import * as activity from "../infrastructure/firebase/activity.js";
 import * as admins from "../infrastructure/firebase/admins.js";
 import * as announcements from "../infrastructure/firebase/announcements.js";
+import * as studentgroups from "../infrastructure/firebase/studentgroups.js";
+import * as homework from "../infrastructure/firebase/homework.js";
+import * as attendance from "../infrastructure/firebase/attendance.js";
 import * as auth from "../infrastructure/firebase/auth.js";
 import * as batch from "../infrastructure/firebase/batch.js";
 import * as exams from "../infrastructure/firebase/exams.js";
@@ -24,4 +27,4 @@ import * as subjects from "../infrastructure/firebase/subjects.js";
 import * as teachers from "../infrastructure/firebase/teachers.js";
 import * as values from "../infrastructure/firebase/values.js";
 
-export const infraData = Object.assign({}, activity, admins, announcements, auth, batch, board, live, engage, promos, comments, restore, exams, lessons, library, notes, queries, quizzes, requests, settings, signups, students, subjects, teachers, values);
+export const infraData = Object.assign({}, activity, admins, attendance, announcements, homework, studentgroups, auth, batch, board, live, engage, promos, comments, restore, exams, lessons, library, notes, queries, quizzes, requests, settings, signups, students, subjects, teachers, values);

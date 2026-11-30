@@ -21,7 +21,6 @@ export async function renderStudentQuizExams() {
   const { quizzes, exams } = quizExamsModel({ data: studentData, rules: { visible: sVisible, term: sTerm(), termOf, locked: sTeacherLocked } });
   app.innerHTML = T("student.renderStudentQuizExams_3", { closing, esc, exams, fbProfile, fmtTs, quizzes, sAttemptFor, sExamState, sMistakesCardHtml, sQuizBtnHtml, sTerm, studentData, studentTabs, termTabsHtml });
   bindStudentTabs();
-  bindTermTabs((t) => { set_sTermTab(t); renderStudentQuizExams(); });
   document.querySelectorAll("[data-sq]").forEach((b) => b.onclick = () => { location.hash = "#/student/quiz/" + b.dataset.sq; });
   document.querySelectorAll("[data-se]").forEach((b) => b.onclick = () => { location.hash = "#/student/exam/" + b.dataset.se; });
   bindMistakesBtn();

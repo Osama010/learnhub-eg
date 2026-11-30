@@ -1,0 +1,35 @@
+<!-- قوالب الواجبات لموديول features/student/homework.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. -->
+<!-- @@ student.hw_loading |  -->
+<div class="spin">بنحمل الواجبات...</div>
+<!-- @@ student.hw_err | e,esc -->
+<p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
+<!-- @@ student.hw_list | closing,esc,fbProfile,fmtTs,items,myGroups,sTeacherChip,slotsText,studentTabs -->
+<div class="hdr"><h1>الواجبات 📝</h1><div class="fact">${esc((fbProfile && fbProfile.grade) || "")}</div></div>
+${studentTabs("homework")}
+${myGroups.length ? `<div class="card"><b>👥 مجموعاتي ومواعيدها</b>${myGroups.map((g) => `<div class="muted u-fs12px-m4px0"><b>${esc(g.name)}</b> · ${sTeacherChip(g.teacherId, "")} · 🕒 ${esc(slotsText(g.slots))}</div>`).join("")}</div>` : ""}
+${items.length ? items.map((it) => { const h = it.hw, s = it.sub; return `
+<div class="card" data-hwcard="${h.id}">
+  <div class="btnrow u-justspacebetween"><b class="u-fs15px">📝 ${esc(h.title)}${(h.groupNames || []).length ? " · 👥 " + esc(h.groupNames.join("، ")) : ""}</b>
+    ${it.state === "graded" ? `<span class="chip green">اتصحح ${s.grade}/${s.maxGrade}</span>` : it.state === "submitted" ? `<span class="chip">اتسلّم، مستني التصحيح</span>` : it.state === "late" ? `<span class="chip red">فات الميعاد</span>` : `<span class="chip amber">مطلوب</span>`}</div>
+  ${h.desc ? `<p class="muted">${esc(h.desc)}</p>` : ""}
+  <div class="muted u-fs12px-m4px0">${sTeacherChip(h.teacherId, h.teacherName)}${h.subject ? " · " + esc(h.subject) : ""}${h.dueAt ? " · آخر ميعاد: " + esc(h.dueAt) : ""} · الدرجة الكبرى ${h.maxGrade}</div>
+  ${it.state === "graded" ? `
+  <div class="card u-m0010px"><b>درجتك: ${s.grade} من ${s.maxGrade}</b>${s.feedback ? `<p>💬 ملاحظة المدرس: ${esc(s.feedback)}</p>` : `<p class="muted">المدرس مكتبش ملاحظة.</p>`}${s.gradedAt ? `<div class="muted u-fs12px-m4px0">${fmtTs(s.gradedAt)}</div>` : ""}</div>
+  <div class="btnrow">${s.fileDeleted ? `<span class="chip gray">🗑️ الملف اتمسح لتوفير المساحة (التسليم محفوظ)</span>` : `<button type="button" class="btn sm" data-hview="${h.id}">اعرض الحل اللي رفعته</button>`}</div>
+  <div data-himg="${h.id}" class="center"></div>` : `
+  ${s ? `<p class="muted">سلّمت ${fmtTs(s.submittedAt)}. تقدر تبعت حل تاني لحد ما المدرس يصحّح.</p><div class="btnrow">${s.fileDeleted ? `<span class="chip gray">🗑️ الملف اتمسح لتوفير المساحة (التسليم محفوظ)</span>` : `<button type="button" class="btn sm" data-hview="${h.id}">اعرض الحل اللي رفعته</button>`}</div><div data-himg="${h.id}" class="center"></div>` : ""}
+  <label class="flabel">${s ? "ملف الحل الجديد (صورة أو PDF)" : "ملف الحل (صورة أو PDF)"}</label>
+  <input type="file" accept="image/*,application/pdf,.pdf" class="inp" data-hfile="${h.id}">
+  <div class="muted u-fs12px-m4px0">صورة (بتتضغط لوحدها) أو PDF لحد 2 ميجا. الملفات بتتمسح بعد 30 يوم من التسليم، وتسليمك ودرجتك بيفضلوا محفوظين.</div>
+  <div data-hprev="${h.id}" class="center"></div>
+  <label class="flabel">ملاحظة للمدرس (اختياري)</label>
+  <textarea class="inp" rows="2" maxlength="500" data-hnote="${h.id}" placeholder="مثال: مش متأكد من حل السؤال 3">${s ? esc(s.note || "") : ""}</textarea>
+  <button type="button" class="btn" data-hsend="${h.id}">${s ? "إعادة إرسال الحل" : "ابعت الحل"}</button>
+  <p class="msg" data-hmsg="${h.id}"></p>`}
+</div>`; }).join("") : `
+<div class="card center">
+  <div class="u-fs44px">📝</div>
+  <h2 class="u-fs20px-m8px0">مفيش واجبات ليك لسه</h2>
+  <p class="muted">أول ما مدرسك ينشر واجب لصفك هيظهر هنا، وهتقدر ترفع صورة حلك.</p>
+</div>`}
+${closing()}

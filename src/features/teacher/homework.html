@@ -1,0 +1,91 @@
+<!-- قوالب الواجهة لموديول features/teacher/homework.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
+<!-- @@ teacher.hw_loading |  -->
+<div class="spin">بنحمل الواجبات...</div>
+<!-- @@ teacher.hw_err | e,esc -->
+<p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
+<!-- @@ teacher.hw_list | RETENTION_DAYS,retNote,STAGE_NAMES,closing,counts,esc,fmtTs,fGrades,fGroups,fil,gboxHtml,gradeChip,gradeSelectHtml,hwAll,hwList,myStages,hwStage,hwGrade,teacherTabs -->
+<div class="hdr"><h1>الواجبات 📝</h1></div>
+${teacherTabs("hw")}
+${retNote.deleted ? `<div class="card tint-amber"><b>🗑️ اتمسح ${retNote.deleted} ملف حل قديم لتوفير المساحة</b><p class="muted u-fs12px-m4px0">الملفات (صور وPDF) بتتمسح بعد ${RETENTION_DAYS} يوم من التسليم. التسليمات نفسها (الدرجات والملاحظات وبيانات الطالب) محفوظة، وعليها علامة "الملف اتمسح".</p></div>` : ""}
+${retNote.failed ? `<div class="card tint-amber"><b>⚠️ مقدرناش نمسح الملفات القديمة دلوقتي</b><p class="muted u-fs12px-m4px0">هنحاول تاني أول ما تفتح الشاشة دي.</p></div>` : ""}
+${retNote.soon.length ? `<div class="card tint-amber"><b>⏳ ${retNote.soon.length} ملف حل هيتمسح خلال أقل من 7 أيام</b><p class="muted u-fs12px-m4px0">الملفات بتتمسح بعد ${RETENTION_DAYS} يوم من التسليم. لو محتاج ملف، افتحه وصحّحه قبل كده. التسليم نفسه والدرجة بيفضلوا.</p>${retNote.soon.slice(0, 6).map((x) => `<div class="muted u-fs12px-m4px0">• ${esc(x.name)} · ${esc(x.title)} · فاضل ${x.daysLeft} يوم</div>`).join("")}${retNote.soon.length > 6 ? `<div class="muted u-fs12px-m4px0">وغيرهم ${retNote.soon.length - 6}</div>` : ""}</div>` : ""}
+<div class="card">
+  <h2 class="u-fs18px-mt0">واجب جديد</h2>
+  <div class="fgrid">
+    <div><label class="flabel">المرحلة</label><select id="hw-stage" class="inp">
+      ${myStages.map((st) => `<option value="${esc(st)}" ${hwStage === st ? "selected" : ""}>المرحلة ${esc(STAGE_NAMES[st] || st)}</option>`).join("")}
+    </select></div>
+    <div><label class="flabel">الصف (اختياري)</label>${gradeSelectHtml("hw-grade", hwStage, hwGrade)}</div>
+  </div>
+  <div id="hw-gbox">${gboxHtml}</div>
+  <label class="flabel">عنوان الواجب</label>
+  <input id="hw-title" class="inp" maxlength="120" placeholder="مثال: حل تمارين الوحدة الأولى">
+  <label class="flabel">التفاصيل (اختياري)</label>
+  <textarea id="hw-desc" class="inp" rows="3" placeholder="مثال: صفحة 24 لـ 26، صوّر الحل واضح"></textarea>
+  <div class="fgrid">
+    <div><label class="flabel">آخر ميعاد (اختياري)</label><input id="hw-due" type="date" class="inp"></div>
+    <div><label class="flabel">الدرجة الكبرى</label><input id="hw-max" type="number" min="1" max="1000" value="10" class="inp"></div>
+  </div>
+  <button type="button" class="btn" id="hw-add">نشر الواجب</button>
+  <p id="hw-msg" class="msg"></p>
+  <p class="muted u-fs125px-mt6px">الواجب بيوصل لطلابك المقبولين في المرحلة المختارة (أو الصف لو اخترت). الطالب بيرفع حله (صورة أو PDF) وأنت بترد بدرجة وملاحظة. الدرجة هنا منفصلة عن درجات الكويزات والامتحانات.</p>
+</div>
+<div class="card">
+  <h2 class="u-fs18px-mt0">الواجبات (${hwList.length}${hwList.length !== hwAll.length ? " من " + hwAll.length : ""})</h2>
+  <div class="fgrid">
+    <div><label class="flabel" for="hf-stage">فلتر المرحلة</label><select id="hf-stage" class="inp"><option value="">كل المراحل</option>${myStages.map((st) => `<option value="${esc(st)}" ${fil.stage === st ? "selected" : ""}>المرحلة ${esc(STAGE_NAMES[st] || st)}</option>`).join("")}</select></div>
+    <div><label class="flabel" for="hf-grade">فلتر الصف</label><select id="hf-grade" class="inp"><option value="">كل الصفوف</option>${fGrades.map((g) => `<option value="${esc(g)}" ${fil.grade === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></div>
+    <div><label class="flabel" for="hf-group">فلتر المجموعة</label><select id="hf-group" class="inp"><option value="">كل المجموعات</option>${fGroups.map((g) => `<option value="${esc(g)}" ${fil.group === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></div>
+  </div>
+  ${(fil.stage || fil.grade || fil.group) ? `<div class="btnrow"><button type="button" class="btn sm" id="hf-clear">مسح الفلاتر (عرض كل الواجبات)</button></div>` : ""}
+  ${hwList.length ? hwList.map((h) => { const c = counts(h); return `
+  <div class="card u-m0010px">
+    <div class="btnrow u-justspacebetween"><b class="u-fs15px">${esc(h.title)}</b><span class="btnrow u-m0"><span class="chip">المرحلة ${esc(STAGE_NAMES[h.stage] || h.stage || "")}</span>${gradeChip(h.grade)}${(h.groupNames || []).map((n) => `<span class="chip">👥 ${esc(n)}</span>`).join("")}</span></div>
+    ${h.desc ? `<div class="muted u-fs12px-m4px0">${esc(h.desc)}</div>` : ""}
+    <div class="muted u-fs12px-m4px0">${h.dueAt ? "آخر ميعاد: " + esc(h.dueAt) + " · " : ""}الدرجة الكبرى ${h.maxGrade} · ${h.createdAt ? fmtTs(h.createdAt) : ""}</div>
+    <div class="btnrow"><span class="chip ${c.toGrade ? "amber" : ""}">محتاج تصحيح ${c.toGrade}</span><span class="chip green">اتصحح ${c.graded}</span><span class="chip">سلّم ${c.submitted} من ${c.total}</span></div>
+    <div class="btnrow"><a class="btn sm" href="#/teacher/homework/${h.id}">فتح التسليمات والتصحيح</a><button type="button" class="btn sm red" data-hdel="${h.id}">حذف الواجب</button></div>
+  </div>`; }).join("") : `<p class="muted center">${hwAll.length ? "مفيش واجبات بالفلاتر دي. امسح الفلتر عشان تشوف الباقي." : "لسه مفيش واجبات. اكتب أول واجب فوق."}</p>`}
+</div>
+${closing()}
+<!-- @@ teacher.hw_roster | closing,esc,fmtTs,hw,roster,teacherTabs -->
+<div class="hdr"><h1>${esc(hw.title)} 📝</h1></div>
+${teacherTabs("hw")}
+<div class="card">
+  <a class="btn sm" href="#/teacher/homework">رجوع لكل الواجبات</a>
+  ${hw.desc ? `<p class="muted">${esc(hw.desc)}</p>` : ""}
+  ${(hw.groupNames || []).length ? `<div class="btnrow">${hw.groupNames.map((n) => `<span class="chip">👥 ${esc(n)}</span>`).join("")}</div>` : ""}
+  <div class="muted u-fs12px-m4px0">${hw.dueAt ? "آخر ميعاد: " + esc(hw.dueAt) + " · " : ""}الدرجة الكبرى ${hw.maxGrade}</div>
+</div>
+<div class="card">
+  <h2 class="u-fs18px-mt0">الطلاب (${roster.length})</h2>
+  ${roster.length ? roster.map((r) => `
+  <div class="card u-m0010px">
+    <div class="btnrow u-justspacebetween"><b class="u-fs15px">${esc(r.name)}</b>
+      ${!r.sub ? `<span class="chip">لسه ما سلّمش</span>` : r.sub.status === "graded" ? `<span class="chip green">اتصحح ${r.sub.grade}/${r.sub.maxGrade}</span>` : `<span class="chip amber">محتاج تصحيح</span>`}${r.sub && r.sub.fileDeleted ? ` <span class="chip gray">🗑️ الملف اتمسح</span>` : ""}</div>
+    ${r.sub && r.sub.submittedAt ? `<div class="muted u-fs12px-m4px0">اتسلّم ${fmtTs(r.sub.submittedAt)}</div>` : ""}
+    ${r.sub ? `<div class="btnrow"><a class="btn sm" href="#/teacher/homework/${hw.id}/${r.id}">${r.sub.status === "graded" ? "عرض / تعديل التصحيح" : "افتح الحل وصحّح"}</a></div>` : ""}
+  </div>`).join("") : `<p class="muted center">مفيش طلاب مقبولين في الصف ده.</p>`}
+</div>
+${closing()}
+<!-- @@ teacher.hw_grade | closing,esc,fmtTs,hw,sub,teacherTabs -->
+<div class="hdr"><h1>تصحيح: ${esc(sub.studentName)} 📝</h1></div>
+${teacherTabs("hw")}
+<div class="card">
+  <a class="btn sm" href="#/teacher/homework/${hw.id}">رجوع لطلاب الواجب</a>
+  <h2 class="u-fs18px-mt0">${esc(hw.title)}</h2>
+  <div class="muted u-fs12px-m4px0">اتسلّم ${fmtTs(sub.submittedAt)}</div>
+  ${sub.note ? `<p><b>ملاحظة الطالب:</b> ${esc(sub.note)}</p>` : ""}
+  <div id="hw-img" class="center"><div class="spin">بنحمل ملف الحل...</div></div>
+</div>
+<div class="card">
+  <h2 class="u-fs18px-mt0">ردك على الطالب</h2>
+  <div class="fgrid">
+    <div><label class="flabel">الدرجة (من ${hw.maxGrade})</label><input id="hw-g" type="number" min="0" max="${hw.maxGrade}" step="0.5" class="inp" value="${sub.status === "graded" ? sub.grade : ""}"></div>
+  </div>
+  <label class="flabel">ملاحظتك (اختياري)</label>
+  <textarea id="hw-fb" class="inp" rows="3" maxlength="1000" placeholder="مثال: حل ممتاز، راجع الخطوة التالتة">${sub.status === "graded" ? esc(sub.feedback || "") : ""}</textarea>
+  <button type="button" class="btn" id="hw-save">${sub.status === "graded" ? "حفظ التعديل" : "إرسال الدرجة والملاحظة"}</button>
+  <p id="hw-msg" class="msg"></p>
+</div>
+${closing()}

@@ -15,7 +15,7 @@ import { usGet, usSet } from "../../shared/user-state.js";
 /** بانر تذكير لو آخر نسخة أقدم من 7 أيام (أو ماعملش نسخة قبل كده). «بعدين» بتسكته يوم. */
 export function mountBackupReminder(anchor) {
   try {
-    if (!anchor) return;
+    if (!anchor || document.getElementById("bkr-go")) return;
     const now = Date.now(), last = num(LAST_BACKUP_KEY);
     if (!backupDue(last, now) || now - num(SNOOZE_KEY) < 86400000) return;
     const age = backupAgeDays(last, now);

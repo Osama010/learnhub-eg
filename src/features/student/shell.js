@@ -47,7 +47,10 @@ function sAdminSuspendedSet() {
   return new Set((studentData.teachers || []).filter((t) => t.active === false).map((t) => t.id));
 }
 
+/* التابات الخمسة الأساسية. الشاشات التانية (تحليلي، القادم، الإعلانات، حضوري) بتتفتح من «المزيد» في الرئيسية وبتفضل تابة الرئيسية منوّرة */
+const TAB_OF = { analytics: "home", homework: "home", ann: "home", upcoming: "home", attendance: "home", lessons: "lessons", quiz: "quiz", grades: "grades", library: "library" };
 export function studentTabs(active) {
+  active = TAB_OF[active] || (active === "profile" ? "" : "home");
   const t = (id, h, lbl) => T("student.t", { active, h, id, lbl });
   return platNavHtml((fbProfile && fbProfile.name) || "", (fbProfile && fbProfile.avatar) || "", "#/student/profile")
     + T("student.studentTabs", { t });

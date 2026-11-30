@@ -28,17 +28,18 @@ function scopeNow() {
       if (tab === "quizexams") return { kinds: ["quiz", "exam"], placeholder: "ابحث عن كويز أو امتحان…", noun: "كويز أو امتحان" };
       return { kinds: ["lesson"], placeholder: "ابحث عن درس…", noun: "درس" };
     }
-    if (h === "#/teacher" || h === "" || h === "#/") return { kinds: ["student"], placeholder: "ابحث عن طالب…", noun: "طالب" };
-    return { kinds: null, placeholder: "ابحث عن طالب، درس، كويز…", noun: "" };
+    if (h === "#/teacher" || h === "" || h === "#/" || h === "#/teacher/students") return { kinds: ["student"], placeholder: "ابحث عن طالب…", noun: "طالب" };
+    return { kinds: null, none: true, placeholder: "", noun: "" };
   }
   if (PORTAL === "student") {
-    if (h === "#/student" || h === "" || h === "#/") return { kinds: ["lesson"], placeholder: "ابحث عن درس…", noun: "درس" };
+    if (h === "#/student" || h === "" || h === "#/") return { kinds: null, none: true, placeholder: "", noun: "" };
+    if (h.startsWith("#/student/lessons")) return { kinds: ["lesson"], placeholder: "ابحث عن درس…", noun: "درس" };
     if (h === "#/student/quizexams" || h === "#/student/upcoming") return { kinds: ["quiz", "exam"], placeholder: "ابحث عن كويز أو امتحان…", noun: "كويز أو امتحان" };
-    return { kinds: null, placeholder: "ابحث عن درس، كويز…", noun: "" };
+    return { kinds: null, none: true, placeholder: "", noun: "" };
   }
   if (PORTAL === "admin") {
     if (h === "#/admin/teachers") return { kinds: ["teacher"], placeholder: "ابحث عن مدرس…", noun: "مدرس" };
-    if (h === "#/admin/students") return { kinds: ["student"], placeholder: "ابحث عن طالب…", noun: "طالب" };
+    if (h === "#/admin/students") return { kinds: ["student"], placeholder: "ابحث بالاسم أو الإيميل…", noun: "طالب", table: true };
     if (h === "#/admin/subjects") return { kinds: ["subject"], placeholder: "ابحث عن مادة…", noun: "مادة" };
     return { kinds: null, placeholder: "ابحث عن مدرس، طالب، مادة…", noun: "" };
   }
@@ -72,9 +73,10 @@ function inlineBox() {
 /* الشاشات اللي ليها نطاق طبيعي: البحث جوه الشاشة والشريط العلوي بيختفي.
    الشاشات العامة (تحليل، نظرة عامة…): بحث الشريط العلوي العام هو الموجود. */
 function syncPlacement() {
-  const scoped = !!scopeNow().kinds;
+  const sc = scopeNow();
+  const scoped = !!sc.kinds;
   const top = document.getElementById("qs");
-  if (top) top.style.display = scoped ? "none" : "";
+  if (top) top.style.display = (scoped || sc.none) ? "none" : "";
   const box = inlineBox();
   if (box) box.style.display = scoped ? "" : "none";
   applyPlaceholder();
@@ -194,15 +196,28 @@ function close() {
   if (box) box.classList.remove("qs-open");
 }
 
+/* شاشة الطلاب في لوحة الأدمن: الصندوق بيفلتر جدول الطلاب نفسه بدل ما يفتح لوحة نتايج،
+   عشان يبقى بحث واحد بس في الشاشة (الصندوق القديم «بحث بالاسم» اتشال). */
+let tableHandler = null;
+export function setInlineTableHandler(fn) { tableHandler = fn || null; }
+function tableMode() { return !!(scopeNow() && scopeNow().table); }
+
 /* توصيلة واحدة لأي زوج (حقل + لوحة نتائج): الشريط العلوي أو داخل الشاشة */
 function wireInput(inp, panel) {
   if (!inp || !panel) return;
   const box = document.getElementById("qs");
   inp.onfocus = () => { applyPlaceholder(); if (box && inp.id === "qs-in") box.classList.add("qs-open"); ensure(); };
-  inp.oninput = () => { drawPanel(panel, inp.value); ensure().then(() => drawPanel(panel, inp.value)); };
+  inp.oninput = () => {
+    if (inp.id === "qs-inline-in" && tableHandler && tableMode()) {
+      panel.style.display = "none"; panel.innerHTML = "";
+      tableHandler(inp.value);
+      return;
+    }
+    drawPanel(panel, inp.value); ensure().then(() => drawPanel(panel, inp.value));
+  };
   inp.onkeydown = (e) => {
     if (e.key === "Escape") { close(); return; }
-    if (e.key === "Enter") { const r = resultsFor(inp.value); if (r.length) go(r[0]); }
+    if (e.key === "Enter") { if (inp.id === "qs-inline-in" && tableHandler && tableMode()) return; const r = resultsFor(inp.value); if (r.length) go(r[0]); }
   };
 }
 

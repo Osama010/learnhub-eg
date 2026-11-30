@@ -9,7 +9,7 @@ eq(m.isRootPage({ user: null, portal: "student", hash: "#/login" }), false, "por
 eq(m.isRootPage({ user: {}, role: "admin", hash: "#/admin/analytics" }), true, "admin home");
 eq(m.isRootPage({ user: {}, role: "teacher", hash: "#/teacher/lessons" }), false, "teacher sub");
 eq(m.isRootPage({ user: {}, role: "blocked", hash: "#/x" }), true, "gate screens");
-eq(m.fallbackFor({ user: {}, role: "student" }), "#/student/analytics", "student fallback");
+eq(m.fallbackFor({ user: {}, role: "student" }), "#/student", "student fallback");
 eq(m.fallbackFor({ user: null, portal: "" }), "#/", "guest fallback");
 eq(m.fallbackFor({ user: null, portal: "teacher" }), "../", "portal fallback");
 eq(m.acceptablePrev("#/login", { user: {}, hash: "#/a" }), false, "no back to login when signed in");

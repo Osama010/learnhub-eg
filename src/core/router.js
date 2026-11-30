@@ -51,9 +51,15 @@ export function route() {
     if (h === "#/teacher/analytics") return import("../features/teacher/analytics.js").then((m) => m.renderTeacherAnalytics());
     if (h === "#/teacher/transfer") return import("../features/teacher/dashboard.js").then((m) => m.renderTeacherTransfer());
     if (h === "#/teacher/add-students") return import("../features/teacher/add-students.js").then((m) => m.renderTeacherAddStudents());
+    if (h === "#/teacher/groups" || h.startsWith("#/teacher/groups/")) return import("../features/teacher/groups.js").then((m) => m.renderTeacherGroups(h));
+    if (h === "#/teacher/homework" || h.startsWith("#/teacher/homework/")) return import("../features/teacher/homework.js").then((m) => m.renderTeacherHomework(h));
     if (h === "#/teacher/announcements") return import("../features/teacher/announcements.js").then((m) => m.renderTeacherAnnouncements());
     if (h === "#/teacher/bulk") return import("../features/teacher/bulk-message.js").then((m) => m.renderTeacherBulk());
     if (h === "#/teacher/follow") return import("../features/teacher/follow.js").then((m) => m.renderTeacherFollow());
+    if (h === "#/teacher/attendance" || h.startsWith("#/teacher/attendance/")) {
+      const sub = h.slice("#/teacher/attendance".length).replace(/^\//, "");
+      return import("../features/teacher/attendance.js").then((m) => m.renderTeacherAttendance(sub || "mark"));
+    }
     if (h.startsWith("#/teacher/preport/")) return import("../features/teacher/parent-report.js").then((m) => m.renderTeacherParentReport(decodeURIComponent(h.slice("#/teacher/preport/".length))));
     if (h.startsWith("#/teacher/cert/")) return import("../features/teacher/certificate.js").then((m) => m.renderTeacherCertificate(decodeURIComponent(h.slice("#/teacher/cert/".length))));
     if (h.startsWith("#/teacher/lesson/")) {
@@ -64,20 +70,24 @@ export function route() {
       const st = decodeURIComponent(h.slice("#/teacher/lessons".length).replace(/^\//, "") || "");
       return import("../features/teacher/lessons.js").then((m) => m.renderTeacherLessons(st || null));
     }
-    return import("../features/teacher/dashboard.js").then((m) => m.renderTeacherDash());
+    if (h === "#/teacher/students") return import("../features/teacher/dashboard.js").then((m) => m.renderTeacherDash());
+    return import("../features/teacher/hub.js").then((m) => m.renderTeacherHub());
   }
   if (fbRole === "student") {
     // باسورد مؤقت: أي رابط بيروح لبوابة تغيير الباسورد الإجباري الأول (القواعد كمان قافلة المحتوى)
     if (fbProfile && fbProfile.mustChangePassword) return import("../features/student/gate.js").then((m) => m.renderStudentHome());
     if (h === "#/student") return import("../features/student/gate.js").then((m) => m.renderStudentHome());
+    if (h === "#/student/lessons") return import("../features/student/gate.js").then((m) => m.renderStudentHome("lessons"));
     if (h === "#/student/quizexams") return import("../features/student/quizzes.js").then((m) => m.renderStudentQuizExams());
     if (h === "#/student/upcoming") return import("../features/student/upcoming.js").then((m) => m.renderStudentUpcoming());
     if (h === "#/student/review" || h === "#/student/review/all") return import("../features/student/srs.js").then((m) => m.renderStudentReview(h.endsWith("/all") ? "all" : "due"));
     if (h === "#/student/examnight") return import("../features/student/srs.js").then((m) => m.renderExamNight());
     if (h === "#/student/mistakes") return import("../features/student/mistakes.js").then((m) => m.renderStudentMistakes());
     if (h === "#/student/library") return import("../features/student/library.js").then((m) => m.renderStudentLibrary());
+    if (h === "#/student/homework") return import("../features/student/homework.js").then((m) => m.renderStudentHomework());
     if (h === "#/student/ann") return import("../features/student/announcements.js").then((m) => m.renderStudentAnn());
     if (h === "#/student/grades") return import("../features/student/grades.js").then((m) => m.renderStudentGrades());
+    if (h === "#/student/attendance") return import("../features/student/attendance.js").then((m) => m.renderStudentAttendance());
     if (h === "#/student/analytics") return import("../features/student/analytics.js").then((m) => m.renderStudentAnalytics());
     if (h === "#/student/profile") return import("../features/student/teachers.js").then((m) => m.renderStudentProfile());
     if (h.startsWith("#/student/lesson/")) {
@@ -99,8 +109,8 @@ export function route() {
 
 export function routeByRole() {
   if (fbRole === "admin") location.hash = "#/admin/analytics";
-  else if (fbRole === "teacher") location.hash = "#/teacher/analytics";
-  else if (fbRole === "student") location.hash = "#/student/analytics";
+  else if (fbRole === "teacher") location.hash = "#/teacher";
+  else if (fbRole === "student") location.hash = "#/student";
   else location.hash = "#/login";
 }
 

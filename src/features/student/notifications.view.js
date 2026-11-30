@@ -1,7 +1,7 @@
 import { esc } from "../../core/utils.js";
 
 /* عرض جرس الإشعارات (DOM فقط): بياخد دالة بترجع الإشعارات ودالة بتتنادى لما الطالب يفتح الجرس. */
-export const NOTIF_KIND = { lesson: "📚 درس جديد", quiz: "📝 كويز جديد", exam: "🎯 امتحان جديد", ann: "📢 إعلان", live: "🎥 حصة مباشرة" };
+export const NOTIF_KIND = { lesson: "📚 درس جديد", quiz: "📝 كويز جديد", exam: "🎯 امتحان جديد", ann: "📢 إعلان", live: "🎥 حصة مباشرة", soon: "⏰ قريب" };
 
 export function renderBell(zone, getItems, onSeen) {
   const list = getItems();

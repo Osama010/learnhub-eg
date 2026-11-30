@@ -22,7 +22,7 @@ export function renderParentPhoneGate() {
     try {
       await useCases.saveParentPhone(fbStudentId(), v);
       if (fbProfile) fbProfile.parentPhone = v;
-      if (location.hash === "#/student/analytics") window.dispatchEvent(new Event("hashchange")); else location.hash = "#/student/analytics";
+      if (location.hash === "#/student") window.dispatchEvent(new Event("hashchange")); else location.hash = "#/student";
     } catch (e) {
       btn.disabled = false;
       m.textContent = "حصلت مشكلة: " + (e.message || e);

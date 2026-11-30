@@ -1,4 +1,8 @@
 export const EN_LANDING = {
+"ابدأ مع المستر": "Get started with El-Mestar",
+"اختار أنت مين وهتلاقي كل اللي محتاجه في مكان واحد.": "Pick who you are and find everything you need in one place.",
+"أنا طالب": "I'm a student",
+"أنا مدرس": "I'm a teacher",
 "القائمة": "Menu",
 "ملفات": "files",
 "بيك": "your",

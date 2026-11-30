@@ -87,7 +87,7 @@ function mountPlayer(el, url, wmName) {
 }
 
 let _pdfjsP = null;
-function loadPdfJs() {
+export function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   if (_pdfjsP) return _pdfjsP;
   const base = (window.T4K_BASE || "./") + "vendor/pdfjs/";

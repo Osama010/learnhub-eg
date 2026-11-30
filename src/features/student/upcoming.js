@@ -35,6 +35,5 @@ export async function renderStudentUpcoming() {
   const exams = sUpcomingExams();
   app.innerHTML = T("student.renderStudentUpcoming_3", { closing, exams, lessons, sTerm, sUpExamCard, sUpLessonCard, studentTabs, termTabsHtml });
   bindStudentTabs();
-  bindTermTabs((t) => { set_sTermTab(t); renderStudentUpcoming(); });
   window.scrollTo(0, 0);
 }

@@ -1,7 +1,7 @@
 /* زرار «رجوع» موحّد لكل صفحات المنصة (ماعدا صفحة الهبوط والصفحة الرئيسية لكل دور).
    بيرجع بسجل المتصفح لو في صفحة قبلها جوه المنصة، وإلا بيروح لمكان احتياطي مناسب (لوحة الدور أو صفحة الهبوط).
    الصفحة اللي فيها زرار رجوع أصلاً قريب من أولها بتفضل زي ما هي. */
-const ROOTS = { admin: "#/admin/analytics", teacher: "#/teacher/analytics", student: "#/student/analytics" };
+const ROOTS = { admin: "#/admin/analytics", teacher: "#/teacher", student: "#/student" };
 const AUTH_HASHES = ["", "#", "#/", "#/login"];
 const BACK_RE = /^[→←\s]*(رجوع|عودة|الصفحة الرئيسية)/;
 
@@ -13,6 +13,9 @@ export function isRootPage(ctx) {
   if (!root) return true; // شاشات الحجب (موقوف، تأكيد إيميل...): الخروج منها بزرار تسجيل الخروج
   return h === root;
 }
+/* شاشات التابات الرئيسية: النافبار فوق كفاية، فمفيش زرار رجوع */
+const TAB_PAGES = ["#/student/lessons", "#/student/quizexams", "#/student/grades", "#/student/library", "#/teacher/students", "#/teacher/attendance", "#/teacher/lessons"];
+export function isTabPage(ctx) { return !!ctx.user && TAB_PAGES.includes(ctx.hash || ""); }
 export function fallbackFor(ctx) {
   if (ctx.user) return ROOTS[ctx.role] || "";
   return ctx.portal ? "../" : "#/";
@@ -50,7 +53,7 @@ export function initBackBar(app, getCtx) {
       try {
         const ctx = getCtx();
         const cur = app.querySelector(".t4k-back");
-        if (isRootPage(ctx) || app.querySelector(".landing") || app.querySelector(".spin")) { if (cur) cur.remove(); return; }
+        if (isRootPage(ctx) || isTabPage(ctx) || app.querySelector(".landing") || app.querySelector(".spin")) { if (cur) cur.remove(); return; }
         if (cur) { if (cur.dataset.hash === (ctx.hash || "")) return; cur.remove(); }
         if (hasOwnBack()) return;
         const bar = document.createElement("div");

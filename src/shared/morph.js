@@ -4,7 +4,8 @@ const HANDLERS = ["onclick", "onchange", "oninput", "onsubmit", "onkeydown", "on
 const PLACEHOLDER_MS = 250;
 let pendingSpin = null;
 
-const sig = (n) => (n.nodeType === 1 ? n.nodeName + "#" + (n.id || "") + "." + (n.getAttribute("class") || "") : "#" + n.nodeType);
+/* التاب النشط (active / on) بيتغير بتعديل الكلاس على نفس العقدة، مش باستبدالها */
+const sig = (n) => (n.nodeType === 1 ? n.nodeName + "#" + (n.id || "") + "." + (n.getAttribute("class") || "").split(/\s+/).filter((c) => c && c !== "active" && c !== "on").join(" ") : "#" + n.nodeType);
 const sameKind = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || (a.id || "") === (b.id || ""));
 
 function syncAttrs(a, b) {
@@ -57,7 +58,10 @@ export function morphChildren(a, b) {
 export function liftTabs(frag) {
   const kids = Array.from(frag.children);
   const nav = kids.find((k) => k.classList.contains("pnav"));
-  const tabs = kids.find((k) => k.classList.contains("tabs") && k.querySelector("[data-sh],[data-g]"));
+  /* الشريط ثابت (fixed) فترتيبه في الـ DOM مش مهم: بنخليه دايمًا أول عنصر عشان المقارنة تلاقيه هو هو ومايتبدلش
+     لما الشاشة تبدأ بعنوان قبله (hdr) */
+  if (nav && frag.firstChild !== nav) frag.insertBefore(nav, frag.firstChild);
+  const tabs = kids.find((k) => (k.classList.contains("tabs") && k.querySelector("[data-sh],[data-g]")) || k.classList.contains("tnav"));
   if (!nav || !tabs) return false;
   const wrap = frag.ownerDocument.createElement("div");
   wrap.className = "ntabs";
@@ -66,12 +70,18 @@ export function liftTabs(frag) {
   return true;
 }
 
+/* ارتفاع الشريط الثابت بيتقاس فعليًا، فالمحتوى ما يدخلش تحته مهما كان عدد صفوف التنقل */
+function fitTop(doc) {
+  const nav = doc.querySelector(".pnav");
+  doc.body.style.paddingTop = nav ? nav.offsetHeight + "px" : "";
+}
 const hasNav = (el) => !!Array.from(el.children).find((k) => k.classList && k.classList.contains("pnav"));
 
 function finish(root) {
   try {
     const on = !!root.querySelector(".pnav .ntabs");
     root.ownerDocument.body.classList.toggle("has-ntabs", on);
+    fitTop(root.ownerDocument);
     const act = root.querySelector(".ntabs .tab.active");
     if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest", inline: "center" });
   } catch (_) {}
@@ -120,7 +130,7 @@ export function installPartialRender(root) {
     root.__partial = true;
     // الصفحة بترجع لفوق لما نتنقل لشاشة تانية بس، مش لما نغيّر اختيار/فلتر جوه نفس الشاشة
     let navPending = true, navTimer = null;
-    window.addEventListener("hashchange", () => { navPending = true; clearTimeout(navTimer); navTimer = setTimeout(() => { navPending = false; }, 3000); });
+    window.addEventListener("hashchange", () => { navPending = true; try { window.scrollTo(0, 0); } catch (_) {} clearTimeout(navTimer); navTimer = setTimeout(() => { navPending = false; }, 3000); });
     navTimer = setTimeout(() => { navPending = false; }, 3000);
     const rawScrollTo = window.scrollTo.bind(window);
     window.scrollTo = function (a, b) {
@@ -129,7 +139,14 @@ export function installPartialRender(root) {
       if (top) { navPending = false; clearTimeout(navTimer); }
       return rawScrollTo.apply(null, arguments);
     };
+    window.addEventListener("resize", () => fitTop(document));
     // التاب النشط بيتغير فورًا مع الضغطة
+    document.addEventListener("click", (e) => {
+      try {
+        const t = e.target && e.target.closest && e.target.closest(".ntabs .tnav-i");
+        if (t) t.parentElement.querySelectorAll(".tnav-i").forEach((x) => x.classList.toggle("on", x === t));
+      } catch (_) {}
+    });
     document.addEventListener("click", (e) => {
       try {
         const t = e.target && e.target.closest && e.target.closest(".ntabs .tab[data-sh],.ntabs .tab[data-g]");

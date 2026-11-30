@@ -56,6 +56,7 @@ function install() {
     return {
       id, path: c + "/" + id, _c: c,
       get: async () => docSnap(c, id),
+      collection: (n) => collection(c + "/" + id + "/" + n),
       set: async (d, o) => applyWrite(c, id, "set", d, o),
       update: async (d) => applyWrite(c, id, "update", d),
       delete: async () => applyWrite(c, id, "delete"),
