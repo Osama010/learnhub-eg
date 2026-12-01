@@ -1,0 +1,101 @@
+<!-- قوالب شاشة الحضور للمدرس. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. -->
+<!-- @@ teacher.attLoading |  -->
+<div class="spin">بنحمل الحضور...</div>
+<!-- @@ teacher.attError | e,esc -->
+<div class="card"><b>مشكلة في تحميل الحضور</b><p class="muted">${esc((e && e.message) || e)}</p>
+  <div class="btnrow"><button type="button" class="btn" onclick="location.reload()">تحديث الصفحة</button></div>
+</div>
+<!-- @@ teacher.attPage | closing,content,subTabs,teacherTabs -->
+<div class="hdr"><h1>✋ الحضور</h1><p class="muted u-fs135px">سجّل حضور الصف في نص دقيقة، وشوف سجل كل طالب وملخص الشهر.</p></div>
+${teacherTabs("attendance")}
+${subTabs}
+${content}
+${closing()}
+<!-- @@ teacher.attSubTab | active,h,lbl,icon -->
+<button type="button" class="tab ${active ? "active" : ""}" data-att-sub="${h}">${icon} ${lbl}</button>
+<!-- @@ teacher.attMark | badge,count,date,esc,gradesHtml,group,groupsHtml,rows,saveLabel -->
+<div class="card">
+  <div class="att-f">
+    <div class="att-fc">
+      <label class="flabel" for="att-grade">الصف</label>
+      <select id="att-grade" class="inp">${gradesHtml}</select>
+    </div>
+    <div class="att-fc">
+      <label class="flabel" for="att-group">المجموعة (اختياري)</label>
+      <select id="att-group" class="inp">${groupsHtml}</select>
+    </div>
+    <div class="att-fc">
+      <label class="flabel" for="att-date">التاريخ</label>
+      <input id="att-date" type="date" class="inp" value="${date}">
+    </div>
+  </div>
+  <a class="muted u-fs125px-mt6px att-glink" href="#/teacher/groups">إدارة المجموعات ومواعيدها وأعضائها</a>
+  <div class="att-acts">
+    <button type="button" class="btn ghost" id="att-allp">✓ تحضير الكل حاضر</button>
+    <button type="button" class="btn ghost" id="att-copy">📋 نسخ حضور المرة الماضية</button>
+  </div>
+</div>
+<div class="card">
+  <div class="btnrow" style="justify-content:space-between; align-items:center;">
+    <b>الطلاب (${count})</b><span class="chip" id="att-badge">${badge}</span>
+  </div>
+  <div id="att-list">${rows}</div>
+</div>
+<div class="btnrow">
+  <button type="button" class="btn" id="att-save" style="flex:1; min-width:220px; font-size:16px;">${saveLabel}</button>
+</div>
+<p class="muted u-fs125px">الحفظ بيسجّل حضور الصف كله مرة واحدة: لو النت قطع، مفيش حاجة بتتكتب غير لما الحفظ ينجح كله.</p>
+<!-- @@ teacher.attRow | activeA,activeP,esc,s -->
+<div class="btnrow" style="justify-content:space-between; padding:8px 4px; border-bottom:1px solid var(--line);">
+  <span style="display:flex; align-items:center; gap:8px;">
+    <span style="width:30px; height:30px; border-radius:50%; background:var(--primary-soft, #e6f4f1); color:var(--primary-dark, #0f766e); display:inline-flex; align-items:center; justify-content:center; font-weight:800;">${esc((s.name || "؟").slice(0, 1))}</span>
+    <b>${esc(s.name || "طالب")}</b>
+  </span>
+  <span class="btnrow" style="gap:6px;">
+    <button type="button" class="btn small ${activeP ? "" : "ghost"}" data-att-sid="${esc(s.id)}" data-att-st="p">✓ حاضر</button>
+    <button type="button" class="btn small ${activeA ? "red" : "ghost"}" data-att-sid="${esc(s.id)}" data-att-st="a">✗ غائب</button>
+  </span>
+</div>
+<!-- @@ teacher.attEmptyGrade |  -->
+<p class="muted center u-mt10px">مفيش طلاب مقبولين في الصف ده. اختار صف تاني من فوق.</p>
+<!-- @@ teacher.attLog | count,esc,filters,table -->
+${filters}
+<div class="card">
+  <div class="btnrow" style="justify-content:space-between; align-items:center; flex-wrap:wrap;">
+    <span class="muted u-fs125px">${count} ${count === 1 ? "حصة" : "حصص"} مسجلة — اضغط على أي خلية لتصحيحها</span>
+    <button type="button" class="btn ghost" id="att-csv">⬇️ تنزيل السجل (Excel)</button>
+  </div>
+  <div style="overflow-x:auto;" class="u-mt10px">${table}</div>
+  <p class="muted u-fs125px">✓ حاضر · ✗ غائب · التصحيح بيسأل تأكيد في نص الشاشة قبل ما يغيّر، وكل تعديل بيتسجل في سجل الحضور.</p>
+</div>
+<!-- @@ teacher.attLogEmpty |  -->
+<p class="muted center u-mt10px">مفيش حضور مسجل في الشهر ده لسه — سجّله من تاب «تسجيل الحضور».</p>
+<!-- @@ teacher.attSummary | avg,count,filters,monthLabel,riskHtml,rowsHtml,students -->
+${filters}
+<div class="statcards">
+  <div class="statcard"><div class="num">${avg}%</div><div class="lbl">متوسط حضور الصف</div></div>
+  <div class="statcard"><div class="num">${count}</div><div class="lbl">حصص مسجلة الشهر ده</div></div>
+  <div class="statcard"><div class="num">${students}</div><div class="lbl">طلاب في المجموعة</div></div>
+</div>
+<div class="card">
+  <b style="display:block; margin-bottom:10px;">نسبة حضور كل طالب — ${monthLabel}</b>
+  ${rowsHtml}
+</div>
+<div class="card">
+  <b style="display:block; margin-bottom:8px;">⚠️ محتاجين متابعة</b>
+  ${riskHtml}
+</div>
+<!-- @@ teacher.attBar | name,pct,warn -->
+<div class="u-mt6px">
+  <div class="btnrow" style="justify-content:space-between;"><b class="u-fs14px">${name}</b><span style="font-weight:700; color:${warn ? "#d97706" : "#0f766e"};">${pct}%</span></div>
+  <div style="height:8px; background:#e2e8f0; border-radius:99px; overflow:hidden; margin-top:4px;">
+    <span style="display:block; height:100%; width:${pct}%; background:${warn ? "#f59e0b" : "#0d9488"};"></span>
+  </div>
+</div>
+<!-- @@ teacher.attRiskRow | esc,href,row -->
+<div class="btnrow" style="justify-content:space-between; flex-wrap:wrap; gap:10px; padding:8px 0; border-bottom:1px solid var(--line);">
+  <span><b>${esc(row.name)}</b><span class="muted u-fs125px"> — حضر ${row.present} من ${row.total} ${row.total === 1 ? "حصة" : "حصص"} (${row.pct}%)</span></span>
+  <a class="btn small ghost" href="${href}" target="_blank" rel="noopener">📱 تنبيه ولي الأمر واتساب</a>
+</div>
+<!-- @@ teacher.attNoRisk |  -->
+<p class="muted">مفيش حد محتاج متابعة الشهر ده — حضور الصف كله منتظم 👏</p>

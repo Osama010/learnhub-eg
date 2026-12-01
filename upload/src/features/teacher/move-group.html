@@ -1,0 +1,14 @@
+<!-- قوالب الواجهة لموديول features/teacher/move-group.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
+<!-- @@ teacher.moveGroupDialog | cur,esc,options,s -->
+<div class="detailcard" style="max-width:460px;margin:auto;">
+  <h3>👥 نقل «${esc(s.name)}» لمجموعة</h3>
+  <div class="muted u-fs125px">${esc(s.grade || "")}</div>
+  <div class="drow"><span class="dl">المجموعة الحالية</span><span class="dv">${cur}</span></div>
+  <label class="lbl" for="mg-sel">المجموعة الجديدة — الاسم مع الأيام والمواعيد</label>
+  <select class="inp" id="mg-sel">${options}</select>
+  <div id="mg-time" aria-live="polite"></div>
+  <p class="muted u-fs125px">الطالب بيبقى في مجموعة واحدة بس عندك، فالنقل بيشيله من القديمة. الحفظ كتابة واحدة: يا كله يا ولا حاجة.</p>
+  <div class="btnrow u-justcenter-mt12px"><button type="button" class="btn" id="mg-save">نقل</button><button type="button" class="btn ghost" id="mg-cancel">إلغاء</button></div>
+  <div id="mg-msg" class="msg" aria-live="polite"></div>
+  <div id="mg-retry"></div>
+</div>

@@ -1,0 +1,64 @@
+<!-- قوالب شاشة مجموعات المدرس. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. -->
+<!-- @@ teacher.gp_loading |  -->
+<div class="spin">بنحمل المجموعات...</div>
+<!-- @@ teacher.gp_err | e,esc -->
+<p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
+<!-- @@ teacher.gp_list | closing,esc,grades,groups,migrateHint,slotRow,slotsText,students,teacherTabs -->
+<div class="hdr"><h1>المجموعات 👥</h1></div>
+${teacherTabs("groups")}
+<div class="card">
+  <h2 class="u-fs18px-mt0">مجموعة جديدة</h2>
+  <p class="muted u-fs125px-mt6px">المجموعة ليها صف ومواعيد وأعضاء. الصف الواحد ممكن يبقى فيه أكتر من مجموعة، والطالب بيبقى في مجموعة واحدة بس عندك (لو ضفته لمجموعة تانية بيتنقل). المجموعات هي نفس المصدر المستخدم في الحضور والواجبات.</p>
+  <div class="fgrid">
+    <div><label class="flabel" for="gp-name">اسم المجموعة</label><input id="gp-name" class="inp" maxlength="40" placeholder="مثال: مجموعة السبت"></div>
+    <div><label class="flabel" for="gp-grade">الصف</label><select id="gp-grade" class="inp">${grades.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("")}</select></div>
+  </div>
+  <label class="flabel">مواعيد المجموعة (اليوم والوقت)</label>
+  <div id="gp-slots">${slotRow({ day: 6, from: "17:00", to: "18:30" }, 0)}</div>
+  <div class="btnrow"><button type="button" class="btn sm" id="gp-addslot">+ ضيف ميعاد تاني</button></div>
+  <button type="button" class="btn" id="gp-add">حفظ المجموعة</button>
+  <p id="gp-msg" class="msg"></p>
+</div>
+${migrateHint ? `<div class="card"><h2 class="u-fs18px-mt0">مجموعات قديمة في الحضور</h2>
+  <p class="muted">فيه مجموعات كنت كاتبها بالاسم في تسجيل الحضور قبل كده. تقدر تحوّلها لمجموعات حقيقية بأعضائها (الطلاب اللي اتسجلوا فيها). هتشوف القايمة وتأكد قبل ما يتحفظ أي حاجة، وسجل الحضور القديم مش بيتغير.</p>
+  <button type="button" class="btn" id="gp-migrate">استيراد المجموعات من سجل الحضور</button><p id="gp-mmsg" class="msg"></p></div>` : ""}
+<div class="card">
+  <h2 class="u-fs18px-mt0">مجموعاتك (${groups.length})</h2>
+  ${groups.length ? grades.filter((g) => groups.some((x) => x.grade === g)).map((g) => `
+  <h3 class="u-fs15px">${esc(g)}</h3>
+  ${groups.filter((x) => x.grade === g).map((x) => `
+  <div class="card u-m0010px">
+    <div class="btnrow u-justspacebetween"><b class="u-fs15px">👥 ${esc(x.name)}</b><span class="chip">${(x.studentIds || []).length} طالب</span></div>
+    <div class="muted u-fs12px-m4px0">🕒 ${esc(slotsText(x.slots))}</div>
+    <div class="btnrow"><a class="btn sm" href="#/teacher/groups/${x.id}">الطلاب والمواعيد (فتح وتعديل)</a><button type="button" class="btn sm red" data-gdel="${x.id}">حذف المجموعة</button></div>
+  </div>`).join("")}`).join("") : `<p class="muted center">لسه مفيش مجموعات. اعمل أول مجموعة فوق.</p>`}
+</div>
+${closing()}
+<!-- @@ teacher.gp_detail | closing,esc,g,others,rows,slotRow,teacherTabs -->
+<div class="hdr"><h1>👥 ${esc(g.name)}</h1></div>
+${teacherTabs("groups")}
+<div class="card">
+  <a class="btn sm" href="#/teacher/groups">رجوع لكل المجموعات</a>
+  <div class="muted u-fs12px-m4px0">${esc(g.grade)}</div>
+  <label class="flabel" for="gp-name">اسم المجموعة</label><input id="gp-name" class="inp" maxlength="40" value="${esc(g.name)}">
+  <label class="flabel">مواعيد المجموعة (اليوم والوقت)</label>
+  <div id="gp-slots">${(g.slots || []).map((s, i) => slotRow(s, i)).join("")}</div>
+  <div class="btnrow"><button type="button" class="btn sm" id="gp-addslot">+ ضيف ميعاد</button></div>
+  <button type="button" class="btn" id="gp-savemeta">حفظ الاسم والمواعيد</button>
+  <p id="gp-msg" class="msg"></p>
+</div>
+<div class="card">
+  <h2 class="u-fs18px-mt0">أعضاء المجموعة (<span id="gp-cnt">0</span> من ${rows.length})</h2>
+  <input id="gp-q" class="inp" placeholder="ابحث باسم الطالب">
+  <div class="btnrow"><button type="button" class="btn sm" id="gp-all">اختار كل طلاب الصف</button><button type="button" class="btn sm" id="gp-none">امسح الاختيار</button></div>
+  ${rows.length ? rows.map((s) => `
+  <label class="card u-m0010px" data-gname="${esc(s.name || "")}" style="display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer">
+    <input type="checkbox" data-gsid="${s.id}" ${(g.studentIds || []).includes(s.id) ? "checked" : ""} style="width:24px;height:24px;flex:none">
+    <b class="u-fs15px" style="flex:1">${esc(s.name || "")}</b>
+    ${(others[s.id] || []).map((n) => `<span class="chip amber">في مجموعة «${esc(n)}» (هيتنقل هنا لو اخترته)</span>`).join("")}
+  </label>`).join("") : `<p class="muted center">مفيش طلاب مقبولين في الصف ده.</p>`}
+  <button type="button" class="btn" id="gp-savemem">حفظ الأعضاء</button>
+  <p id="gp-mem-msg" class="msg"></p>
+  <div id="gp-mem-retry"></div>
+</div>
+${closing()}
