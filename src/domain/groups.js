@@ -50,6 +50,16 @@ export function buildGroup({ uid, name, grade, slots, studentIds }) {
 
 export const groupsOfGrade = (groups, grade) => (groups || []).filter((g) => !grade || g.grade === grade)
   .sort((a, b) => String(a.name).localeCompare(String(b.name), "ar"));
+/** نص اختيار المجموعة: الاسم + الأيام والمواعيد، عشان مجموعتين في نفس اليوم يتفرقوا. */
+export const groupOptionLabel = (g) => g.name + " — " + slotsText(g.slots);
+
+/** مجموعات تانية في نفس الصف عندها نفس اليوم والميعاد (تنبيه بس، مش منع). */
+export function clashingGroups(groups, g) {
+  if (!g) return [];
+  const keys = new Set((g.slots || []).map((s) => s.day + "|" + s.from));
+  return (groups || []).filter((o) => o.id !== g.id && o.grade === g.grade && (o.slots || []).some((s) => keys.has(s.day + "|" + s.from)));
+}
+
 export const groupByName = (groups, grade, name) => (groups || []).find((g) => g.grade === grade && g.name === name) || null;
 export const groupsOfStudent = (groups, sid) => (groups || []).filter((g) => (g.studentIds || []).includes(sid));
 
@@ -82,6 +92,22 @@ export function planMembership({ groups, groupId, newIds }) {
     }
   }
   return { studentIds: ids, removed, moves, patches: [...patchMap].map(([id, set]) => ({ id, studentIds: [...set] })) };
+}
+
+/** نقل طالب واحد لمجموعة (أو شيله من مجموعته لو targetId فاضي). بيرجع null لو مفيش تغيير، وإلا
+    { groupId, studentIds, removed, patches, from:[أسماء المجموعات اللي هيتشال منها] } جاهزة لـ saveGroupMembers. */
+export function planStudentMove({ groups, studentId, targetId }) {
+  const cur = (groups || []).filter((g) => (g.studentIds || []).includes(studentId));
+  if (!targetId) {
+    if (!cur.length) return null;
+    const g = cur[0];
+    return { groupId: g.id, studentIds: (g.studentIds || []).filter((x) => x !== studentId), removed: [studentId],
+      patches: cur.slice(1).map((o) => ({ id: o.id, studentIds: (o.studentIds || []).filter((x) => x !== studentId) })), from: cur.map((x) => x.name) };
+  }
+  const t = (groups || []).find((g) => g.id === targetId);
+  if (!t || (t.studentIds || []).includes(studentId)) return null;
+  const pl = planMembership({ groups, groupId: targetId, newIds: [...(t.studentIds || []), studentId] });
+  return { groupId: targetId, studentIds: pl.studentIds, removed: pl.removed, patches: pl.patches, from: cur.map((x) => x.name) };
 }
 
 /** طلاب في أكتر من مجموعة عند نفس المدرس (بيانات قديمة/غلط): [{ sid, names }] */

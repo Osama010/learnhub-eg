@@ -344,11 +344,15 @@ service cloud.firestore {
       allow get, list: if cap("content_review")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentAuthOk() && studentDocId() == resource.data.studentId);
-      allow create, update: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
+      allow create: if isOwner() || (isTeacher() && request.resource.data.teacherId == request.auth.uid
         && request.resource.data.studentId is string && request.resource.data.groupId is string
-        && mid == request.resource.data.teacherId + "_" + request.resource.data.studentId
-        && (!("teacherId" in resource.data) || resource.data.teacherId == request.auth.uid));
-      allow delete: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+        && mid == request.resource.data.teacherId + "_" + request.resource.data.studentId);
+      allow update: if isOwner() || (isTeacher() && resource.data.teacherId == request.auth.uid
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.studentId is string && request.resource.data.groupId is string
+        && mid == request.resource.data.teacherId + "_" + request.resource.data.studentId);
+      // مسح عضوية مش موجودة أصلًا (طالب اتشال من مجموعة قديمة) لازم يعدّي، بس لمدرس صاحب الـ id
+      allow delete: if isOwner() || (isTeacher() && (resource == null ? mid.matches(request.auth.uid + "_.*") : resource.data.teacherId == request.auth.uid));
     }
 
     // واجبات المجموعات: مستند لكل مجموعة. الطالب بيقراه لو وبس لو مستند عضويته عند المدرس بيشاور على نفس المجموعة.

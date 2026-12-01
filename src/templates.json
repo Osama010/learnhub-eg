@@ -56,6 +56,7 @@
  "features/teacher/late-students",
  "features/teacher/lesson-preview",
  "features/teacher/lessons",
+ "features/teacher/move-group",
  "features/teacher/notes",
  "features/teacher/parent-report",
  "features/teacher/question-bank",

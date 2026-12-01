@@ -15,22 +15,22 @@ ${closing()}
 <button type="button" class="tab ${active ? "active" : ""}" data-att-sub="${h}">${icon} ${lbl}</button>
 <!-- @@ teacher.attMark | badge,count,date,esc,gradesHtml,group,groupsHtml,rows,saveLabel -->
 <div class="card">
-  <div class="btnrow" style="align-items:flex-end; gap:12px;">
-    <div style="display:flex; flex-direction:column; flex:1 1 200px; min-width:180px;">
+  <div class="att-f">
+    <div class="att-fc">
       <label class="flabel" for="att-grade">الصف</label>
       <select id="att-grade" class="inp">${gradesHtml}</select>
     </div>
-    <div style="display:flex; flex-direction:column; flex:1 1 200px; min-width:180px;">
+    <div class="att-fc">
       <label class="flabel" for="att-group">المجموعة (اختياري)</label>
       <select id="att-group" class="inp">${groupsHtml}</select>
-      <a class="muted u-fs125px-mt6px" href="#/teacher/groups">إدارة المجموعات ومواعيدها وأعضائها</a>
     </div>
-    <div style="display:flex; flex-direction:column; flex:0 1 190px; min-width:160px;">
+    <div class="att-fc">
       <label class="flabel" for="att-date">التاريخ</label>
       <input id="att-date" type="date" class="inp" value="${date}">
     </div>
   </div>
-  <div class="btnrow u-mt10px">
+  <a class="muted u-fs125px-mt6px att-glink" href="#/teacher/groups">إدارة المجموعات ومواعيدها وأعضائها</a>
+  <div class="att-acts">
     <button type="button" class="btn ghost" id="att-allp">✓ تحضير الكل حاضر</button>
     <button type="button" class="btn ghost" id="att-copy">📋 نسخ حضور المرة الماضية</button>
   </div>

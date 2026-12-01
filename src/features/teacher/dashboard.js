@@ -22,7 +22,8 @@ import { subFmtDate, subInfo, weekStartFriday } from "../../domain/subscription.
 import { lessonRatingOf, studentQuizAvgOf } from "../../domain/progress.js";
 import { useCases } from "../../main/compose.js";
 import { activitiesSince, honorBoardModel, medalStyle, newestFirst, partitionStudents } from "./dashboard.presenter.js";
-import { serverNow } from "../../main/data.js";
+import { serverNow, listTeacherGroups } from "../../main/data.js";
+import { groupLabelOf, openMoveGroupDialog } from "./move-group.js";
 
 /* ---------- لوحة المدرس ----------
    طلبات الطلاب الجدد (قبول/رفض)، طلابه المقبولين، واتساب الطالب،
@@ -128,6 +129,8 @@ function tAvatarHtml(s) {
 }
 
 let teacherGradeReqs = [];
+let teacherGroups = []; // مجموعات المدرس (قراءة واحدة عند فتح اللوحة)
+const groupLabel = (sid) => groupLabelOf(teacherGroups, sid);
 export async function renderTeacherDash() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   if (!fbUser) return renderLogin();
@@ -150,13 +153,14 @@ export async function renderTeacherDash() {
   try { grqs = await listGradeRequestsOfTeacher(fbUser.uid); } catch (_) {}
   teacherGradeReqs = grqs;
   teacherAddReqs = addReqs;
+  try { teacherGroups = await listTeacherGroups(fbUser.uid); } catch (_) { teacherGroups = []; }
   try { await loadAboutSettings(); } catch (_) {} // تيذر «عن المهندس» في آخر اللوحة
   try {
     const ws = weekStartFriday();
     const actSnap = await listActivityOfTeacher(fbUser.uid);
     weekActs = activitiesSince(actSnap, ws);
   } catch (_) {}
-  app.innerHTML = T("teacher.renderTeacherDash_3", { aboutTeaserHtml, addReqs, grqs, approved, bcData, broadcastBannerHtml, closing, dashGradeFilter, esc, fbProfile, fbUser, gradesOfStage, honorBoardCard, pending, stageOfGrade, studentQuizAvg, subFmtDate, subInfo, tAvatarHtml, teacherTabs, waLink, weekActs });
+  app.innerHTML = T("teacher.renderTeacherDash_3", { groupLabel, aboutTeaserHtml, addReqs, grqs, approved, bcData, broadcastBannerHtml, closing, dashGradeFilter, esc, fbProfile, fbUser, gradesOfStage, honorBoardCard, pending, stageOfGrade, studentQuizAvg, subFmtDate, subInfo, tAvatarHtml, teacherTabs, waLink, weekActs });
   bindTeacherTabs();
   bindAboutTeaser();
   document.querySelectorAll("[data-glink]").forEach((el) => el.onclick = () => location.hash = el.dataset.glink);
@@ -169,6 +173,7 @@ export async function renderTeacherDash() {
   document.querySelectorAll("[data-ss]").forEach((b) => b.onclick = () => teacherSuspendToggle(b.dataset.ss, true));
   document.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => teacherSuspendToggle(b.dataset.us, false));
   document.querySelectorAll("[data-spop]").forEach((b) => b.onclick = () => teacherShowStudent(b.dataset.spop));
+  document.querySelectorAll("[data-mvg]").forEach((b) => b.onclick = () => { const st = teacherCache.find((x) => x.id === b.dataset.mvg); if (st) openMoveGroupDialog(st, teacherGroups, () => renderTeacherDash()); });
   document.querySelectorAll("[data-snotes]").forEach((b) => b.onclick = () => openStudentNotes(b.dataset.snotes));
   document.querySelectorAll("[data-grq-ok]").forEach((b) => b.onclick = () => teacherAnswerGradeReq(b.dataset.grqOk, true));
   document.querySelectorAll("[data-grq-no]").forEach((b) => b.onclick = () => teacherAnswerGradeReq(b.dataset.grqNo, false));
@@ -205,10 +210,11 @@ export function teacherShowStudent(id) {
   const avg = studentQuizAvg(id);
   const ov = document.createElement("div");
   ov.className = "overlay";
-  ov.innerHTML = T("teacher.teacherShowStudent", { GRADES, attempts, avg, esc, fmtTs, s, stageOfGrade, teacherExams: lessonsState.exams, teacherLessons: lessonsState.lessons, teacherQuizzes: lessonsState.quizzes, waLink });
+  ov.innerHTML = T("teacher.teacherShowStudent", { groupLabel, GRADES, attempts, avg, esc, fmtTs, s, stageOfGrade, teacherExams: lessonsState.exams, teacherLessons: lessonsState.lessons, teacherQuizzes: lessonsState.quizzes, waLink });
   ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
   document.body.appendChild(ov);
   ov.querySelector("#ov-close").onclick = () => ov.remove();
+  ov.querySelector("#ov-mvg").onclick = () => { ov.remove(); openMoveGroupDialog(s, teacherGroups, () => renderTeacherDash()); };
   ov.querySelectorAll("#ov-preport, #ov-cert").forEach((a) => a.addEventListener("click", () => ov.remove()));
   ov.querySelector("#gr-save").onclick = async () => {
     const v = ov.querySelector("#gr-edit").value;

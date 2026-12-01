@@ -119,9 +119,16 @@ function detail(g, groups, students) {
       const nm = (sid) => ((students.find((s) => s.id === sid) || {}).name || "طالب");
       if (!await confirmDialog(`الطالب في مجموعة واحدة بس. ${pl.moves.length} طالب هيتنقلوا لمجموعة «${g.name}» من مجموعاتهم الحالية:\n` + pl.moves.map((x) => `• ${nm(x.sid)}: من «${x.fromName}»`).join("\n") + "\nتأكد؟")) return;
     }
-    btn.disabled = true;
-    try { await saveGroupMembers({ teacherId: fbUser.uid, groupId: g.id, studentIds: pl.studentIds, removed: pl.removed, patches: pl.patches }); await alertDialog("اتحفظ أعضاء المجموعة ✅"); await renderTeacherGroups("#/teacher/groups/" + g.id); }
-    catch (e) { btn.disabled = false; m.className = "msg bad"; m.textContent = "مشكلة: " + (e.message || e); }
+    const save = async () => {
+      btn.disabled = true; document.getElementById("gp-mem-retry").innerHTML = "";
+      try { await saveGroupMembers({ teacherId: fbUser.uid, groupId: g.id, studentIds: pl.studentIds, removed: pl.removed, patches: pl.patches }); await alertDialog("اتحفظ أعضاء المجموعة ✅"); await renderTeacherGroups("#/teacher/groups/" + g.id); }
+      catch (e) {
+        btn.disabled = false; m.className = "msg bad"; m.textContent = "⚠ الحفظ فشل ومفيش حاجة اتكتبت: " + String(e.message || e).replace(/\.+$/, "") + ". دوس «إعادة المحاولة».";
+        document.getElementById("gp-mem-retry").innerHTML = '<button type="button" class="btn sm" id="gp-mem-retry-btn">↻ إعادة المحاولة</button>';
+        document.getElementById("gp-mem-retry-btn").onclick = save;
+      }
+    };
+    await save();
   };
   window.scrollTo(0, 0);
 }

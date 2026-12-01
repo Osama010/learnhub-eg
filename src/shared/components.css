@@ -448,3 +448,12 @@ select option { background: var(--card); color: var(--text); }
 .tnav-i:hover { background: var(--primary-soft); }
 .tnav-i.on { background: var(--primary); color: #fff; }
 @media (min-width: 700px) { .tnav { grid-template-columns: repeat(12, 1fr); } .tnav-i { flex-direction: row; gap: 4px; font-size: 12.5px; min-height: 34px; } .tnav-i > span { font-size: 14px; } }
+
+/* شاشة الحضور: خانات الفلتر والأزرار بنفس العرض والارتفاع */
+.att-f { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.att-fc { display: flex; flex-direction: column; min-width: 0; }
+.att-f .inp { width: 100%; box-sizing: border-box; height: 52px; min-height: 52px; margin: 0; padding-top: 0; padding-bottom: 0; line-height: normal; }
+.att-glink { display: inline-block; margin-top: 10px; }
+.att-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.att-acts .btn { width: 100%; min-height: 52px; white-space: normal; line-height: 1.3; justify-content: center; }
+@media (max-width: 720px) { .att-f { grid-template-columns: 1fr; } .att-acts { grid-template-columns: 1fr; gap: 8px; } .att-acts .btn { padding: 8px 12px; font-size: 14.5px; } }

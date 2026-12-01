@@ -5,15 +5,19 @@ import { renderLogin } from "../auth/login.js";
 import { closing } from "../../shared/common.js";
 import { bailIfSignedOut, showToast } from "../../shared/toast.js";
 import { bindTeacherTabs, teacherTabs } from "./dashboard.js";
-import { GRADES, gradesOfStage } from "../../domain/student.js";
+import { GRADES, gradesOfStage, stageOfGrade } from "../../domain/student.js";
 import { MAX_IMPORT_ROWS, failedRowsCsv, parseCsv, prepareImport, presentSingleStudent, templateCsv } from "../../domain/student-import.js";
 import { useCases } from "../../main/compose.js";
+import { listTeacherGroups, saveGroupMembers } from "../../main/data.js";
+import { clashingGroups, groupOptionLabel, groupsOfGrade, planMembership, slotText } from "../../domain/groups.js";
 import { showTempPasswordDialog } from "./temp-password.js";
 
 /* ---------- المدرس بيضيف طلاب: واحد واحد أو من ملف CSV/Excel ---------- */
 let running = false;
 let prepared = null;   // نتيجة prepareImport للملف المرفوع
 let lastResults = [];
+let teacherGroups = [];   // مجموعات المدرس (استعلام واحد عند فتح الصفحة)
+let pendingGroup = null; // { uid, name, groupId } لما الطالب يتضاف وإضافته للمجموعة تفشل
 
 /** الصفوف المسموحة للمدرس: صفوفه المحددة لو فيه، وإلا صفوف مراحله، وإلا كل الصفوف. */
 export function allowedGradesOf(profile) {
@@ -72,6 +76,8 @@ async function addOne(allowed) {
   const msg = document.getElementById("as-msg"), btn = document.getElementById("as-add");
   const say = (t, good) => { msg.textContent = t; msg.style.color = good ? "#15803d" : "#b91c1c"; };
   if (running) return;
+  const groupId = document.getElementById("as-group").value;
+  document.getElementById("as-retry").innerHTML = ""; pendingGroup = null;
   const pres = presentSingleStudent({
     name: document.getElementById("as-name").value, email: document.getElementById("as-email").value, grade: document.getElementById("as-grade").value,
     phone: document.getElementById("as-phone").value, parentPhone: document.getElementById("as-parent").value,
@@ -82,12 +88,38 @@ async function addOne(allowed) {
     const [res] = await useCases.importStudents(fbUser.uid, [pres.values], {});
     if (res.status === "created") {
       say(res.reason + " ✅", true);
+      if (groupId) await putInGroup(res.uid, res.name, groupId, say);
       ["as-name", "as-email", "as-phone", "as-parent"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
       lastResults = [res]; showResults(lastResults);
       if (res.tempPassword) showTempPasswordDialog({ name: res.name, phone: res.phone, temp: res.tempPassword });
     } else say((res.status === "existing" ? "⚠ " : "") + res.reason);
   } catch (e) { say("حصلت مشكلة: " + (e.message || e)); }
   running = false; btn.disabled = false;
+}
+
+/** بعد ما الطالب يتضاف: نحطه في المجموعة في كتابة واحدة. لو فشلت الطالب يفضل متضاف ويظهر زرار إعادة المحاولة (من غير ما يتضاف تاني). */
+async function putInGroup(uid, name, groupId, say) {
+  const retry = document.getElementById("as-retry");
+  retry.innerHTML = "";
+  try {
+    const fresh = await listTeacherGroups(fbUser.uid);
+    const g = fresh.find((x) => x.id === groupId);
+    if (!g) throw new Error("المجموعة مش موجودة");
+    const pl = planMembership({ groups: fresh, groupId, newIds: [...(g.studentIds || []), uid] });
+    await saveGroupMembers({ teacherId: fbUser.uid, groupId, studentIds: pl.studentIds, removed: pl.removed, patches: pl.patches });
+    teacherGroups = fresh.map((x) => x.id === groupId ? { ...x, studentIds: pl.studentIds } : x);
+    pendingGroup = null;
+    say("اتضاف الطالب وفي مجموعة «" + g.name + "» ✅", true);
+  } catch (e) {
+    pendingGroup = { uid, name, groupId };
+    say("⚠ الطالب «" + name + "» اتضاف فعلًا، بس مش في المجموعة لسه (مفيش حاجة اتكتبت للمجموعة). دوس «إعادة المحاولة» وهيتحط في المجموعة من غير ما يتضاف تاني.");
+    retry.innerHTML = '<button type="button" class="btn sm" id="as-retry-btn">↻ إعادة المحاولة (إضافة للمجموعة)</button>';
+    document.getElementById("as-retry-btn").onclick = async () => {
+      if (!pendingGroup) return;
+      const b = document.getElementById("as-retry-btn"); b.disabled = true;
+      await putInGroup(pendingGroup.uid, pendingGroup.name, pendingGroup.groupId, say);
+    };
+  }
 }
 
 async function onFile(allowed) {
@@ -137,10 +169,14 @@ export function renderTeacherAddStudents() {
   if (bailIfSignedOut()) return;
   if (!fbUser) return renderLogin();
   const allowed = allowedGradesOf(fbProfile);
+  const stages = ["ابتدائي", "إعدادي", "ثانوي"].filter((st) => allowed.some((g) => stageOfGrade(g) === st));
+  const stageOptions = '<option value="">— اختار المرحلة —</option>' + stages.map((st) => `<option value="${esc(st)}">${esc(st)}</option>`).join("");
   const gradeOptions = allowed.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
-  app.innerHTML = teacherTabs("students") + T("teacher.addStudentsPage", { gradeOptions: '<option value="">— اختار الصف —</option>' + gradeOptions, maxRows: MAX_IMPORT_ROWS }) + closing();
+  app.innerHTML = teacherTabs("students") + T("teacher.addStudentsPage", { gradeOptions: '<option value="">— اختار الصف —</option>' + gradeOptions, maxRows: MAX_IMPORT_ROWS, stageOptions }) + closing();
   bindTeacherTabs();
   prepared = null; lastResults = []; running = false;
+  teacherGroups = []; pendingGroup = null;
+  bindGroupPickers(allowed);
   document.getElementById("as-add").onclick = () => addOne(allowed);
   document.getElementById("as-tpl").onclick = () => download("students-template.csv", templateCsv());
   document.getElementById("as-file").onchange = () => onFile(allowed);
@@ -152,4 +188,28 @@ function onFileRecompute(allowed) {
   // الصف الافتراضي اتغيّر بعد رفع الملف: نعيد الفحص على نفس الملف
   const input = document.getElementById("as-file");
   if (input && input.files && input.files[0]) onFile(allowed);
+}
+
+/** المرحلة → الصف → المجموعة (الاسم + المواعيد)، ووقت المجموعة المختارة تحتها. */
+function bindGroupPickers(allowed) {
+  const $ = (id) => document.getElementById(id);
+  const fillGroups = () => {
+    const grade = $("as-grade").value;
+    const list = grade ? groupsOfGrade(teacherGroups, grade) : [];
+    $("as-group").innerHTML = '<option value="">' + (grade && !list.length ? "مفيش مجموعات للصف ده (تقدر تضيفه من غير مجموعة)" : "من غير مجموعة") + "</option>"
+      + list.map((g) => `<option value="${esc(g.id)}">${esc(groupOptionLabel(g))}</option>`).join("");
+    showTime();
+  };
+  const showTime = () => {
+    const g = teacherGroups.find((x) => x.id === $("as-group").value);
+    $("as-gtime").innerHTML = g ? T("teacher.addStudentsGroupTime", { clash: clashingGroups(teacherGroups, g), esc, g, slots: (g.slots || []).map(slotText) }) : "";
+  };
+  $("as-stage").onchange = () => {
+    const st = $("as-stage").value;
+    $("as-grade").innerHTML = st ? '<option value="">— اختار الصف —</option>' + allowed.filter((g) => stageOfGrade(g) === st).map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join("") : '<option value="">— اختار المرحلة الأول —</option>';
+    fillGroups();
+  };
+  $("as-grade").onchange = fillGroups;
+  $("as-group").onchange = showTime;
+  listTeacherGroups(fbUser.uid).then((gs) => { teacherGroups = gs; fillGroups(); }).catch(() => {});
 }

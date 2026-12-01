@@ -1,16 +1,22 @@
 <!-- قوالب الواجهة لموديول features/teacher/add-students.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
-<!-- @@ teacher.addStudentsPage | gradeOptions,maxRows -->
+<!-- @@ teacher.addStudentsPage | gradeOptions,maxRows,stageOptions -->
 <div class="btnrow u-mb10px"><a class="btn sm ghost" href="#/teacher">← رجوع لطلابي</a></div>
 <div class="card">
   <h2 class="u-fs18px-mt0">➕ إضافة طالب</h2>
   <p class="muted u-fs125px-m006px">الطالب بيتضاف عندك على طول من غير انتظار قبول، وبيدخل برقم موبايله. هتشوف باسورد مؤقت (6 أرقام) تبعته له، وهو لازم يغيّره أول ما يدخل. (والطالب لسه يقدر يسجل بنفسه.)</p>
   <label class="lbl" for="as-name">اسم الطالب</label><input class="inp" id="as-name" maxlength="80" autocomplete="off">
   <label class="lbl" for="as-phone">رقم موبايل الطالب (واتساب) — ده اللي بيدخل بيه</label><input class="inp ltr" id="as-phone" dir="ltr" inputmode="tel" maxlength="15" placeholder="01012345678">
-  <label class="lbl" for="as-grade">الصف</label><select class="inp" id="as-grade">${gradeOptions}</select>
+  <div class="fgrid">
+    <div><label class="lbl" for="as-stage">المرحلة</label><select class="inp" id="as-stage">${stageOptions}</select></div>
+    <div><label class="lbl" for="as-grade">الصف</label><select class="inp" id="as-grade"><option value="">— اختار المرحلة الأول —</option></select></div>
+  </div>
+  <label class="lbl" for="as-group">المجموعة (اختياري) — الاسم مع الأيام والمواعيد</label><select class="inp" id="as-group"><option value="">من غير مجموعة</option></select>
+  <div id="as-gtime" class="gtime-box" aria-live="polite"></div>
   <input id="as-email" type="hidden" value="">
   <label class="lbl" for="as-parent">رقم ولي الأمر (اختياري، لو فاضي الطالب هيكتبه أول دخول)</label><input class="inp ltr" id="as-parent" dir="ltr" inputmode="tel" maxlength="15" placeholder="01012345678">
   <div class="btnrow" style="margin-top:12px;"><button type="button" class="btn" id="as-add">إضافة وتوليد باسورد مؤقت</button></div>
   <div id="as-msg" class="muted u-fs125px" style="margin-top:8px;" aria-live="polite"></div>
+  <div id="as-retry" style="margin-top:8px;"></div>
 </div>
 <div class="card">
   <h2 class="u-fs18px-mt0">📄 رفع قايمة طلاب (CSV أو Excel)</h2>
@@ -21,6 +27,12 @@
   <div id="as-prev" style="margin-top:10px;"></div>
 </div>
 <div id="as-res"></div>
+<!-- @@ teacher.addStudentsGroupTime | clash,esc,g,slots -->
+<div style="margin-top:8px;padding:12px 14px;border-radius:12px;background:rgba(20,184,166,.12);">
+  <b>🕒 وقت «${esc(g.name)}»</b>
+  ${slots.map((t) => `<div style="margin-top:4px;">${esc(t)}</div>`).join("")}
+  ${clash.length ? `<div class="u-fs125px" style="margin-top:6px;color:#b45309;">⚠ في مجموعة تانية في نفس الصف في نفس اليوم والميعاد: ${clash.map((c) => "«" + esc(c.name) + "»").join("، ")}. ده مسموح، بس تأكد إنك اخترت الصح.</div>` : ""}
+</div>
 <!-- @@ teacher.addStudentsPreview | bad,badCount,esc,tooMany,maxRows,validCount -->
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
   <span class="chip" style="background:#dcfce7;color:#15803d;font-weight:800;">✔ ${validCount} صالح</span>
