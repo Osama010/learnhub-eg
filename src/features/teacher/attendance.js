@@ -30,6 +30,9 @@ export const attState = {
   prev: null,
   months: {}, // ym -> sessions[]
   log: null,
+  logView: "day", // day | month
+  logDate: "",
+  logEdit: false, // التعديل مقفول لحد ما المدرس يدوس زرار «تعديل الحضور»
   tid: "",
   groupsList: [], groupsAt: 0, // مجموعات المدرس (نفس مصدر الواجبات): استعلام واحد، بيتجدد كل 45 ثانية
 };
@@ -155,9 +158,9 @@ function filterBar(grades, groups, allGroups) {
 
 function bindPickers() {
   const g = document.getElementById("att-grade");
-  if (g) g.onchange = () => { attState.grade = g.value; attState.group = ""; attState.draftKey = ""; paint(); };
+  if (g) g.onchange = () => { attState.logEdit = false; attState.grade = g.value; attState.group = ""; attState.draftKey = ""; paint(); };
   const grp = document.getElementById("att-group");
-  if (grp && grp.tagName === "SELECT") grp.onchange = () => { attState.group = grp.value; paint(); };
+  if (grp && grp.tagName === "SELECT") grp.onchange = () => { attState.logEdit = false; attState.group = grp.value; paint(); };
   else if (grp) grp.onchange = () => { attState.group = grp.value.trim(); attState.draftKey = ""; paint(); };
   const d = document.getElementById("att-date");
   if (d) d.onchange = async () => {
@@ -168,8 +171,8 @@ function bindPickers() {
     paint();
   };
   const prev = document.getElementById("att-mprev"), next = document.getElementById("att-mnext");
-  if (prev) prev.onclick = () => { attState.month = shiftMonth(attState.month, -1); renderTeacherAttendance(attState.sub); };
-  if (next) next.onclick = () => { attState.month = shiftMonth(attState.month, 1); renderTeacherAttendance(attState.sub); };
+  if (prev) prev.onclick = () => { attState.logEdit = false; attState.month = shiftMonth(attState.month, -1); renderTeacherAttendance(attState.sub); };
+  if (next) next.onclick = () => { attState.logEdit = false; attState.month = shiftMonth(attState.month, 1); renderTeacherAttendance(attState.sub); };
 }
 
 /* ---------- تاب تسجيل الحضور ---------- */
@@ -262,18 +265,47 @@ function logHtml(grades) {
   const sessions = all.filter((s) => s.grade === attState.grade && (s.group || "") === (attState.group || ""));
   const rows = studentRows(sessions);
   const dates = dateColumns(sessions);
-  const table = rows.length ? buildTable(rows, dates, sessions) : T("teacher.attLogEmpty");
-  return T("teacher.attLog", { count: dates.length, esc, filters: filterBar(grades, groups, true), table });
+  if (!dates.includes(attState.logDate)) { attState.logDate = dates[dates.length - 1] || ""; attState.logEdit = false; }
+  const day = attState.logView === "day" && !!dates.length;
+  const edit = day && attState.logEdit;
+  const table = !rows.length ? T("teacher.attLogEmpty") : day ? dayTable(rows, sessions, edit) : buildTable(rows, dates, sessions, false);
+  const i = dates.indexOf(attState.logDate);
+  const dayBar = day ? `<div class="btnrow" style="align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+      <button type="button" class="btn ghost small" id="att-dprev" ${i > 0 ? "" : "disabled"}>◀ اليوم اللي قبله</button>
+      <select id="att-dsel" class="inp" style="flex:1 1 160px;">${dates.map((d) => `<option value="${esc(d)}" ${d === attState.logDate ? "selected" : ""}>${esc(dayLabel(d))}</option>`).join("")}</select>
+      <button type="button" class="btn ghost small" id="att-dnext" ${i < dates.length - 1 ? "" : "disabled"}>اليوم اللي بعده ▶</button>
+    </div>` : "";
+  const viewBtn = dates.length ? `<button type="button" class="btn ghost small" id="att-view">${day ? "📅 عرض الشهر كله" : "📆 عرض يوم يوم"}</button>` : "";
+  const editBtn = day ? (edit
+    ? `<button type="button" class="btn small" id="att-edit">✅ خلّصت التعديل (قفل)</button>`
+    : `<button type="button" class="btn ghost small" id="att-edit">✏️ تعديل حضور اليوم ده</button>`) : "";
+  const hint = day ? (edit ? "وضع التعديل شغال: اضغط على حالة أي طالب لتغييرها، وهيسألك تأكيد قبل ما يتغيّر." : "السجل للعرض بس. لو عايز تصحح حاجة اضغط «تعديل حضور اليوم ده».") : "عرض الشهر للقراءة بس. للتصحيح اختار «عرض يوم يوم».";
+  return T("teacher.attLog", { count: dates.length, dayBar, editBtn, esc, filters: filterBar(grades, groups, true), hint, table, viewBtn });
 }
 
-function buildTable(rows, dates, sessions) {
+/* جدول يوم واحد: الطالب + الحالة (كلمة واضحة) + نسبة الشهر. الخلايا بتبقى أزرار بس في وضع التعديل */
+function dayTable(rows, sessions, edit) {
+  const s = sessions.find((x) => x.date === attState.logDate);
+  const head = `<tr><th>الطالب</th><th>${esc(dayLabel(attState.logDate))}</th><th>النسبة</th></tr>`;
+  const body = rows.map((r) => {
+    const st = statusIn(s, r.sid);
+    let cell;
+    if (!st) cell = `<span class="muted">—</span>`;
+    else if (edit) cell = `<button type="button" class="btn small ${st === "p" ? "" : "red"}" data-att-cell="${esc(r.sid)}|${attState.logDate}">${st === "p" ? "✓ حاضر" : "✗ غائب"}</button>`;
+    else cell = `<b style="color:${st === "p" ? "var(--good, #2fbf8f)" : "var(--bad, #e5484d)"}">${st === "p" ? "✓ حاضر" : "✗ غائب"}</b>`;
+    return `<tr><td data-h="الطالب">${esc(r.name)}</td><td data-h="${esc(dayLabel(attState.logDate))}">${cell}</td><td data-h="النسبة"><b>${r.pct}%</b></td></tr>`;
+  }).join("");
+  return `<table class="ttable resp"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function buildTable(rows, dates, sessions, edit) {
   const byDate = new Map(sessions.map((s) => [s.date, s]));
   const head = `<tr><th>الطالب</th>${dates.map((d) => `<th>${esc(dayLabel(d).replace(/^\S+\s+/, ""))}</th>`).join("")}<th>النسبة</th></tr>`;
   const body = rows.map((r) => {
     const cells = dates.map((d) => {
       const st = statusIn(byDate.get(d), r.sid);
       if (!st) return `<td data-h="${esc(dayLabel(d))}"><span class="muted">—</span></td>`;
-      return `<td data-h="${esc(dayLabel(d))}"><button type="button" class="btn small ${st === "p" ? "" : "red"}" data-att-cell="${esc(r.sid)}|${d}" title="${esc(dayLabel(d))}">${st === "p" ? "✓" : "✗"}</button></td>`;
+      return `<td data-h="${esc(dayLabel(d))}"><b style="color:${st === "p" ? "var(--good, #2fbf8f)" : "var(--bad, #e5484d)"}">${st === "p" ? "✓" : "✗"}</b></td>`;
     }).join("");
     return `<tr><td data-h="الطالب">${esc(r.name)}</td>${cells}<td data-h="النسبة"><b>${r.pct}%</b></td></tr>`;
   }).join("");
@@ -286,6 +318,15 @@ function logSessions() {
 }
 
 function bindLog() {
+  const go = (d) => { attState.logDate = d; attState.logEdit = false; paint(); };
+  const dates = dateColumns(logSessions()), i = dates.indexOf(attState.logDate);
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("att-dprev", () => i > 0 && go(dates[i - 1]));
+  on("att-dnext", () => i < dates.length - 1 && go(dates[i + 1]));
+  const dsel = document.getElementById("att-dsel");
+  if (dsel) dsel.onchange = () => go(dsel.value);
+  on("att-view", () => { attState.logView = attState.logView === "day" ? "month" : "day"; attState.logEdit = false; paint(); });
+  on("att-edit", () => { attState.logEdit = !attState.logEdit; paint(); });
   document.querySelectorAll("[data-att-cell]").forEach((b) => b.onclick = () => {
     const [sid, date] = String(b.dataset.attCell || "").split("|");
     toggleCell(sid, date);

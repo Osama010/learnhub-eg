@@ -58,14 +58,16 @@ ${closing()}
 </div>
 <!-- @@ teacher.attEmptyGrade |  -->
 <p class="muted center u-mt10px">مفيش طلاب مقبولين في الصف ده. اختار صف تاني من فوق.</p>
-<!-- @@ teacher.attLog | count,esc,filters,table -->
+<!-- @@ teacher.attLog | count,dayBar,editBtn,esc,filters,hint,table,viewBtn -->
 ${filters}
 <div class="card">
   <div class="btnrow" style="justify-content:space-between; align-items:center; flex-wrap:wrap;">
-    <span class="muted u-fs125px">${count} ${count === 1 ? "حصة" : "حصص"} مسجلة — اضغط على أي خلية لتصحيحها</span>
-    <button type="button" class="btn ghost" id="att-csv">⬇️ تنزيل السجل (Excel)</button>
+    <span class="muted u-fs125px">${count} ${count === 1 ? "حصة" : "حصص"} مسجلة</span>
+    <span class="btnrow" style="gap:8px;">${viewBtn}<button type="button" class="btn ghost" id="att-csv">⬇️ تنزيل السجل (Excel)</button></span>
   </div>
-  <div style="overflow-x:auto;" class="u-mt10px">${table}</div>
+  <div class="u-mt10px">${dayBar}</div>
+  <div style="overflow-x:auto;">${table}</div>
+  <div class="btnrow" style="justify-content:space-between; align-items:center; margin-top:10px;"><span class="muted u-fs125px">${hint}</span>${editBtn}</div>
   <p class="muted u-fs125px">✓ حاضر · ✗ غائب · التصحيح بيسأل تأكيد في نص الشاشة قبل ما يغيّر، وكل تعديل بيتسجل في سجل الحضور.</p>
 </div>
 <!-- @@ teacher.attLogEmpty |  -->

@@ -135,31 +135,25 @@ export async function renderTeacherDash() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   if (!fbUser) return renderLogin();
   app.innerHTML = T("teacher.renderTeacherDash");
-  try { await teacherLoad(); }
-  catch (e) { app.innerHTML = T("teacher.renderTeacherDash_2", { e, esc }); return; }
+  /* كل القراءات مستقلة عن بعض فبتتبعت مع بعض (كانت 7 رحلات ورا بعض). فشل أي حاجة غير تحميل الطلاب ميوقفش اللوحة. */
+  const soft = (p, fallback) => p.catch(() => fallback);
+  let bcData = null, weekActs = [], addReqs = [], grqs = [];
+  try {
+    const [, bc, rq, gr, tg, , act] = await Promise.all([
+      teacherLoad(),
+      soft(getBroadcast(), null),
+      soft(listPendingRequestsOfTeacher(fbUser.uid), []),
+      soft(listGradeRequestsOfTeacher(fbUser.uid), []),
+      soft(listTeacherGroups(fbUser.uid), []),
+      soft(loadAboutSettings(), null), // تيذر «عن المهندس» في آخر اللوحة
+      soft(listActivityOfTeacher(fbUser.uid), null),
+    ]);
+    bcData = bc; addReqs = rq; grqs = gr; teacherGroups = tg;
+    try { weekActs = act ? activitiesSince(act, weekStartFriday()) : []; } catch (_) {}
+  } catch (e) { app.innerHTML = T("teacher.renderTeacherDash_2", { e, esc }); return; }
   const { pending, approved } = partitionStudents(teacherCache);
-  // إعلان المنصة + نشاط الأسبوع (لوحة الشرف) — فشلهم ميوقفش اللوحة
-  let bcData = null, weekActs = [];
-  try {
-    const bcSnap = await getBroadcast();
-    bcData = bcSnap;
-  } catch (_) {}
-  let addReqs = [];
-  try {
-    const rq = await listPendingRequestsOfTeacher(fbUser.uid);
-    addReqs = rq;
-  } catch (_) {}
-  let grqs = [];
-  try { grqs = await listGradeRequestsOfTeacher(fbUser.uid); } catch (_) {}
   teacherGradeReqs = grqs;
   teacherAddReqs = addReqs;
-  try { teacherGroups = await listTeacherGroups(fbUser.uid); } catch (_) { teacherGroups = []; }
-  try { await loadAboutSettings(); } catch (_) {} // تيذر «عن المهندس» في آخر اللوحة
-  try {
-    const ws = weekStartFriday();
-    const actSnap = await listActivityOfTeacher(fbUser.uid);
-    weekActs = activitiesSince(actSnap, ws);
-  } catch (_) {}
   app.innerHTML = T("teacher.renderTeacherDash_3", { groupLabel, aboutTeaserHtml, addReqs, grqs, approved, bcData, broadcastBannerHtml, closing, dashGradeFilter, esc, fbProfile, fbUser, gradesOfStage, honorBoardCard, pending, stageOfGrade, studentQuizAvg, subFmtDate, subInfo, tAvatarHtml, teacherTabs, waLink, weekActs });
   bindTeacherTabs();
   bindAboutTeaser();

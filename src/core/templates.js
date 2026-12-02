@@ -22,7 +22,21 @@ export function parseTemplates(text) {
   });
 }
 
+/* النسخة المجمّعة: build.mjs بيلزق كل القوالب + الـ css في ملف واحد (اسمه فيه hash المحتوى)، فبدل ~80 طلب بنعمل طلب واحد.
+   من غير بناء (تطوير/اختبارات) بنرجع لتحميل الملفات واحد واحد. */
+/* global __TPL_BUNDLE__ */
 export async function loadTemplates() {
+  if (typeof __TPL_BUNDLE__ !== "undefined") {
+    try {
+      const res = await fetch(new URL("bundle/" + __TPL_BUNDLE__, ROOT));
+      if (res.ok) {
+        const { css, tpls } = await res.json();
+        texts.set("src/shared/analytics-kit.css", css);
+        tpls.forEach(parseTemplates);
+        return;
+      }
+    } catch (_) {}
+  }
   const files = await (await fetch(new URL("src/templates.json", ROOT))).json();
   const [css, ...tpls] = await Promise.all([fetchText("src/shared/analytics-kit.css"), ...files.map((f) => fetchText("src/" + f + ".html"))]);
   texts.set("src/shared/analytics-kit.css", css);
