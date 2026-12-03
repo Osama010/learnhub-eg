@@ -4,7 +4,7 @@ import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
 import { closing } from "../../shared/common.js";
 import { bailIfSignedOut, showToast } from "../../shared/toast.js";
-import { bindTeacherTabs, teacherTabs } from "./dashboard.js";
+import { bindTeacherTabs, teacherCacheBust, teacherTabs } from "./dashboard.js";
 import { GRADES, gradesOfStage, stageOfGrade } from "../../domain/student.js";
 import { MAX_IMPORT_ROWS, failedRowsCsv, parseCsv, prepareImport, presentSingleStudent, templateCsv } from "../../domain/student-import.js";
 import { useCases } from "../../main/compose.js";
@@ -86,6 +86,7 @@ async function addOne(allowed) {
   running = true; btn.disabled = true; say("بنضيف الطالب...", true);
   try {
     const [res] = await useCases.importStudents(fbUser.uid, [pres.values], {});
+    teacherCacheBust();
     if (res.status === "created") {
       say(res.reason + " ✅", true);
       if (groupId) await putInGroup(res.uid, res.name, groupId, say);
@@ -152,6 +153,7 @@ async function runImport() {
   const warn = (e) => { e.preventDefault(); e.returnValue = ""; };
   window.addEventListener("beforeunload", warn);
   try {
+    teacherCacheBust();
     const res = await useCases.importStudents(fbUser.uid, good, {
       shouldStop: () => stopFlag,
       onProgress: (i, n) => { prog.textContent = "بنضيف... " + i + " من " + n; },
@@ -162,6 +164,7 @@ async function runImport() {
     prog.textContent = "خلصت.";
   } catch (e) { prog.textContent = "حصلت مشكلة: " + (e.message || e); }
   window.removeEventListener("beforeunload", warn);
+  teacherCacheBust();
   running = false; stop.hidden = true; st.hidden = true; prepared = null;
 }
 

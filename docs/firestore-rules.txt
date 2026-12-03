@@ -14,8 +14,13 @@ service cloud.firestore {
         && (request.auth.token.email_verified == true
             || request.auth.token.firebase.sign_in_provider == "google.com");
     }
+    // الأدمن الأساسي: حساب المالك الأصلي (محمي دايمًا) + أي مشرف مستنده level=owner ونشط (شريك أساسي).
     function isOwner() {
-      return verifiedAuth() && request.auth.token.email == "osamaasas0@gmail.com";
+      return verifiedAuth()
+        && (request.auth.token.email == "osamaasas0@gmail.com"
+            || (exists(/databases/$(database)/documents/admins/$(request.auth.token.email))
+                && get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.get("level", "") == "owner"
+                && get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.get("active", true) != false));
     }
     function isStaff() {
       return isOwner()
@@ -126,9 +131,13 @@ service cloud.firestore {
       // كل مشرف يقرا مستنده (عشان يعرف صلاحياته أو إنه اتوقف)، والطاقم يقرا القايمة (تاب المشرفين للعرض)
       allow get: if (verifiedAuth() && request.auth.token.email == email) || isStaff();
       allow list: if isStaff();
-      // إدارة المشرفين وصلاحياتهم للأدمن الأساسي بس. المشرف يغيّر الـ PIN بتاعه هو بس.
-      allow create: if isOwner();
-      allow update: if isOwner()
+      // إدارة المشرفين وصلاحياتهم للأدمن الأساسي بس (المالك أو شريك أساسي نشط). المشرف يغيّر الـ PIN بتاعه هو بس.
+      // حساب المالك الأصلي محمي: ميتعملهوش مستند جديد، ومستواه ميتنزّلش عن owner، وميتوقفش، وميتحذفش.
+      allow create: if isOwner() && email != "osamaasas0@gmail.com";
+      allow update: if (isOwner()
+            && !(email == "osamaasas0@gmail.com"
+                 && (request.resource.data.get("level", "owner") != "owner"
+                     || request.resource.data.get("active", true) == false)))
         || (isStaff() && request.auth.token.email == email
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["pinHash"]));
       allow delete: if isOwner() && email != "osamaasas0@gmail.com";
@@ -488,6 +497,30 @@ service cloud.firestore {
 
     
     
+
+    // بند 3: نافذة الامتحان بتتفرض على السيرفر (مش ساعة الجهاز) + سماحية 24 ساعة بعد القفل عشان مزامنة الأوفلاين
+    function examWindowOk(examId) {
+      let exam = get(/databases/$(database)/documents/exams/$(examId)).data;
+      return exists(/databases/$(database)/documents/exams/$(examId))
+        && exam.get("closed", false) == false
+        && (exam.get("openAt", null) == null || request.time >= exam.openAt)
+        && (exam.get("closeAt", null) == null || request.time <= exam.closeAt + duration.value(24, "h"));
+    }
+    // بند 1: حد أدنى لزمن الحل (10 ثواني لكل سؤال) من مستند بدء بتوقيت السيرفر
+    function attemptStartId(sid, isExam) {
+      return "att_" + studentDocId() + "_" + (isExam ? "x_" : "") + sid;
+    }
+    function examStartOk(examId) {
+      let s = get(/databases/$(database)/documents/quizStarts/$(attemptStartId(examId, true))).data;
+      return exists(/databases/$(database)/documents/quizStarts/$(attemptStartId(examId, true)))
+        && request.time >= s.at + duration.value(request.resource.data.total * 10, "s");
+    }
+    function quizTimeOk(quizId) {
+      let sid = attemptStartId(quizId, false);
+      return !exists(/databases/$(database)/documents/quizStarts/$(sid))
+        || request.time >= get(/databases/$(database)/documents/quizStarts/$(sid)).data.at + duration.value(request.resource.data.total * 10, "s");
+    }
+
     match /quizAttempts/{attemptId} {
       allow get, list: if cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
@@ -500,7 +533,14 @@ service cloud.firestore {
         && notSuspendedBy(request.resource.data.teacherId)
         && request.resource.data.score is int && request.resource.data.score >= 0
         && request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 200
-        && request.resource.data.score <= request.resource.data.total;
+        && request.resource.data.score <= request.resource.data.total
+        && (request.resource.data.get("examId", null) == null
+            || (request.resource.data.examId is string
+                && examWindowOk(request.resource.data.examId)
+                && examStartOk(request.resource.data.examId)))
+        && (request.resource.data.get("quizId", null) == null
+            || (request.resource.data.quizId is string
+                && quizTimeOk(request.resource.data.quizId)));
       allow update: if false;
       
       allow delete: if cap("students_delete") || (isTeacher() && resource.data.teacherId == request.auth.uid);
@@ -509,6 +549,27 @@ service cloud.firestore {
     
     
     
+    // بند 1: مستند بدء المحاولة — الطالب بيكتبه بس لنفسه بتوقيت السيرفر، والقواعد بتقيسه لحد زمن الحل
+    match /quizStarts/{startId} {
+      allow get, list: if cap("reports_view")
+        || (isTeacher() && resource.data.teacherId == request.auth.uid)
+        || (studentAuthOk() && studentDocId() == resource.data.studentId);
+      allow create: if request.auth != null
+        && studentDocId() == request.resource.data.studentId
+        && studentActive()
+        && request.resource.data.keys().hasOnly(["studentId", "teacherId", "quizId", "examId", "at"])
+        && request.resource.data.teacherId in studentData().teacherIds
+        && request.resource.data.at == request.time
+        && startId == attemptStartId(
+             request.resource.data.get("examId", null) == null ? request.resource.data.get("quizId", "") : request.resource.data.examId,
+             request.resource.data.get("examId", null) != null);
+      allow update: if request.auth != null
+        && studentDocId() == resource.data.studentId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["at"])
+        && request.resource.data.at == request.time;
+      allow delete: if false;
+    }
+
     match /lessonRatings/{ratingId} {
       allow get, list: if cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
@@ -577,6 +638,18 @@ service cloud.firestore {
     }
 
     // لوحة شرف الكويزات (جديد): كل طالب بيكتب مستنده هو بس (اسمه الأول ومتوسطه)، وطلاب نفس المدرس بيقروا
+    // بند 2: كل زيادة في اللوحة لازم تتربط بمحاولة فعلية في نفس الدفعة، والزيادة = نسبة المحاولة بالظبط (تساهل 0.01 للفواصل)
+    function boardBoundTo(attId, tid, deltaSum) {
+      let a = getAfter(/databases/$(database)/documents/quizAttempts/$(attId)).data;
+      return existsAfter(/databases/$(database)/documents/quizAttempts/$(attId))
+        && !exists(/databases/$(database)/documents/quizAttempts/$(attId)) // المحاولة لازم تتكتب في نفس الدفعة دي (مينفعش نعيد استخدام محاولة قديمة)
+        && a.studentId == studentDocId()
+        && a.teacherId == tid
+        && a.total > 0
+        && a.score * 100 >= (deltaSum - 0.01) * a.total
+        && a.score * 100 <= (deltaSum + 0.01) * a.total;
+    }
+
     match /quizBoard/{entryId} {
       allow get, list: if cap("reports_view")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
@@ -587,29 +660,41 @@ service cloud.firestore {
         && studentDocId() == request.resource.data.studentId
         && request.resource.data.studentId == resource.data.studentId
         && request.resource.data.teacherId == resource.data.teacherId
-        && request.resource.data.sum >= resource.data.sum
-        && request.resource.data.sum - resource.data.sum <= 100
-        && request.resource.data.count >= resource.data.count
-        && request.resource.data.count - resource.data.count <= 1
-        && request.resource.data.keys().hasOnly(['teacherId', 'studentId', 'name', 'grade', 'sum', 'count', 'avg', 'hidden', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['teacherId', 'studentId', 'name', 'grade', 'sum', 'count', 'avg', 'hidden', 'updatedAt', 'v', 'lastAttempt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 30
         && request.resource.data.grade is string && request.resource.data.grade.size() <= 60
         && request.resource.data.avg is number && request.resource.data.avg >= 0 && request.resource.data.avg <= 100
         && request.resource.data.sum <= 1000000
         && request.resource.data.count <= 10000
-        && request.resource.data.hidden is bool;
+        && request.resource.data.hidden is bool
+        && (
+          // تعديل الإخفاء/الاسم بس من غير محاولة
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'updatedAt', 'name', 'grade'])
+          ||
+          // زيادة مربوطة بمحاولة فعلية في نفس الدفعة (ومش نفس المحاولة اللي قبلها)
+          (request.resource.data.v == 2
+            && request.resource.data.count == resource.data.count + 1
+            && request.resource.data.sum >= resource.data.sum
+            && request.resource.data.lastAttempt is string
+            && request.resource.data.lastAttempt.size() <= 120
+            && request.resource.data.lastAttempt != resource.data.get("lastAttempt", "")
+            && boardBoundTo(request.resource.data.lastAttempt, resource.data.teacherId, request.resource.data.sum - resource.data.sum))
+        );
       allow create: if studentActive()
         && studentDocId() == request.resource.data.studentId
         && entryId == studentDocId() + '_' + request.resource.data.teacherId
         && request.resource.data.teacherId in studentData().teacherIds
         && notSuspendedBy(request.resource.data.teacherId)
-        && request.resource.data.keys().hasOnly(['teacherId', 'studentId', 'name', 'grade', 'sum', 'count', 'avg', 'hidden', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['teacherId', 'studentId', 'name', 'grade', 'sum', 'count', 'avg', 'hidden', 'updatedAt', 'v', 'lastAttempt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 30
         && request.resource.data.grade is string && request.resource.data.grade.size() <= 60
-        && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 10000
+        && request.resource.data.v == 2
+        && request.resource.data.count == 1
         && request.resource.data.avg is number && request.resource.data.avg >= 0 && request.resource.data.avg <= 100
         && request.resource.data.sum is number && request.resource.data.sum >= 0 && request.resource.data.sum <= 1000000
-        && request.resource.data.hidden is bool;
+        && request.resource.data.hidden is bool
+        && request.resource.data.lastAttempt is string && request.resource.data.lastAttempt.size() <= 120
+        && boardBoundTo(request.resource.data.lastAttempt, request.resource.data.teacherId, request.resource.data.sum);
       allow delete: if cap("students_delete") || (studentAuthOk() && studentDocId() == resource.data.studentId);
     }
 
@@ -687,6 +772,37 @@ service cloud.firestore {
       allow create: if studentActive() && code.size() >= 20 && code.size() <= 40 && parentShapeOk();
       allow update: if studentActive() && resource.data.studentId == studentDocId() && parentShapeOk();
       allow delete: if cap("students_delete") || (studentAuthOk() && resource.data.studentId == studentDocId());
+    }
+
+    /* ---------- بوابة ولي الأمر (parentIndex) ----------
+       مفتاح المستند = هاش(رقم ولي الأمر:كود البوابة) — الكود 6 أرقام بيولّده المدرس، فاللي معاه الرقم+الكود بس يقدر يقرا.
+       كل طالب بيكتب لقطته الشاملة تحت مفتاح عيلته في مستند باسمه هو (مفيش تزاحم بين الأخوة). */
+    function portalChildOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["studentId", "name", "grade", "updatedAt", "stats", "points", "teachers", "attendance", "grades", "lessonsList", "homework", "weak"])
+        && d.studentId == studentDocId()
+        && d.name is string && d.name.size() <= 30
+        && d.grade is string && d.grade.size() <= 60
+        && d.updatedAt is number
+        && d.stats is map && d.points is map
+        && d.teachers is list && d.teachers.size() <= 10
+        && d.attendance is list && d.attendance.size() <= 40
+        && d.grades is list && d.grades.size() <= 50
+        && d.lessonsList is list && d.lessonsList.size() <= 40
+        && d.homework is list && d.homework.size() <= 20
+        && d.weak is list && d.weak.size() <= 6;
+    }
+    match /parentIndex/{key} {
+      // مستند المفتاح نفسه فاضي (حامل بس) — القراءة العامة مفيهاش ضرر لأن المفتاح هاش غير قابل للتخمين
+      allow get: if true;
+      allow list: if false;
+      allow write: if false;
+      match /children/{sid} {
+        allow get, list: if true; // القراءة تحت مفتاح معروف بس — تخمين المفتاح = تخمين الكود
+        allow create, update: if studentActive() && sid == studentDocId() && portalChildOk();
+        allow delete: if (studentAuthOk() && sid == studentDocId())
+          || (isTeacher() && request.auth.uid in get(/databases/$(database)/documents/students/$(sid)).data.teacherIds);
+      }
     }
 
     // حالة المستخدم عبر الأجهزة (جديد): كل مستخدم (طالب/مدرس/أدمن) بيقرا ويكتب مستنده هو بس
@@ -907,7 +1023,8 @@ service cloud.firestore {
             && (request.resource.data.get("avatar", "") == "" || request.resource.data.get("avatar", "").matches("^(data:image/|https://).*$"))
             && request.resource.data.get("avatar", "").size() <= 300000
             && request.resource.data.get("phone", "") is string && request.resource.data.get("phone", "").matches("^\\d{0,15}$")
-            && request.resource.data.get("parentPhone", "") is string && request.resource.data.get("parentPhone", "").matches("^\\d{0,15}$"));
+            && request.resource.data.get("parentPhone", "") is string && request.resource.data.get("parentPhone", "").matches("^\\d{0,15}$")
+            && request.resource.data.get("parentPin", "") == resource.data.get("parentPin", "")); // كود بوابة ولي الأمر بيتحكم فيه المدرس بس: الطالب ميقدرش يغيّره
       
       
       allow delete: if cap("students_delete")
@@ -960,6 +1077,58 @@ service cloud.firestore {
       allow delete: if cap("students_delete")
         || (isTeacher() && resource.data.teacherId == request.auth.uid)
         || (studentAuthOk() && resource.data.studentId == studentDocId());
+    }
+
+    /* ---------- مدفوعات الشهرية (payments) ----------
+       إعدادات المدرس مستند واحد لكل مدرس (id = uid). مستندات الدفع وسجل التعديلات تحت مستند المدرس.
+       الطالب بيقرا إعدادات مدرسه ودفعاته هو بس، ومفيش أي كتابة إلا من المدرس نفسه.
+       سجل التعديلات إضافة بس: ميتعدّلش وميتمسحش أبدًا. */
+    match /paymentSettings/{tid} {
+      allow get: if (isTeacher() && request.auth.uid == tid)
+        || (studentActive() && tid in studentData().teacherIds);
+      allow list: if isStaff();
+      allow write: if isTeacher() && request.auth.uid == tid;
+    }
+    match /payments/{tid}/items/{pid} {
+      allow get, list: if (isTeacher() && request.auth.uid == tid)
+        || (studentActive() && resource.data.studentId == studentDocId());
+      allow create: if isTeacher() && request.auth.uid == tid
+        && request.resource.data.keys().hasOnly(["studentId", "studentName", "grade", "month", "paid", "paidAt", "note", "createdAt", "updatedAt"])
+        && request.resource.data.keys().hasAll(["studentId", "month", "paid", "createdAt", "updatedAt"])
+        && request.resource.data.studentId is string
+        && pid == request.resource.data.studentId + "_" + request.resource.data.month
+        && request.resource.data.month is string && request.resource.data.month.matches("^\\d{4}-\\d{2}$")
+        && request.resource.data.paid is number && request.resource.data.paid >= 0 && request.resource.data.paid <= 1000000
+        && request.resource.data.get("studentName", "") is string && request.resource.data.get("studentName", "").size() <= 80
+        && request.resource.data.get("grade", "") is string && request.resource.data.get("grade", "").size() <= 40
+        && request.resource.data.get("paidAt", "") is string && request.resource.data.get("paidAt", "").size() <= 10
+        && (request.resource.data.get("paidAt", "") == "" || request.resource.data.get("paidAt", "").matches("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"))
+        && request.resource.data.get("note", "") is string && request.resource.data.get("note", "").size() <= 200
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/students/$(request.resource.data.studentId))
+        && tid in get(/databases/$(database)/documents/students/$(request.resource.data.studentId)).data.teacherIds;
+      allow update: if isTeacher() && request.auth.uid == tid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["paid", "paidAt", "note", "updatedAt"])
+        && request.resource.data.paid is number && request.resource.data.paid >= 0 && request.resource.data.paid <= 1000000
+        && request.resource.data.get("paidAt", "") is string && request.resource.data.get("paidAt", "").size() <= 10
+        && (request.resource.data.get("paidAt", "") == "" || request.resource.data.get("paidAt", "").matches("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"))
+        && request.resource.data.get("note", "") is string && request.resource.data.get("note", "").size() <= 200
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isTeacher() && request.auth.uid == tid;
+    }
+    match /paymentLogs/{tid}/items/{lid} {
+      allow get, list: if (isTeacher() && request.auth.uid == tid) || isStaff();
+      allow create: if isTeacher() && request.auth.uid == tid
+        && request.resource.data.keys().hasOnly(["action", "studentId", "studentName", "month", "text", "at"])
+        && request.resource.data.keys().hasAll(["action", "text", "at"])
+        && request.resource.data.action is string && request.resource.data.action.size() <= 20
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.get("studentId", "") is string
+        && request.resource.data.get("studentName", "") is string && request.resource.data.get("studentName", "").size() <= 80
+        && request.resource.data.get("month", "") is string && request.resource.data.get("month", "").size() <= 7
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
     }
 
     match /subscriptionPayments/{paymentId} {

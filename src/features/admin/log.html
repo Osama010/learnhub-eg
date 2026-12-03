@@ -9,6 +9,8 @@
           ${ACTIONS.map((a) => `<option ${logFilter.action === a ? "selected" : ""}>${a}</option>`).join("")}</select>
         <input id="lf-from" type="date" class="inp" value="${esc(logFilter.from)}" title="من تاريخ">
         <input id="lf-to" type="date" class="inp" value="${esc(logFilter.to)}" title="إلى تاريخ">
+        <input id="lf-q" type="search" class="inp" value="${esc(logFilter.q || "")}" placeholder="بحث بالاسم أو التفاصيل" title="بحث">
+        <button type="button" class="btn ghost" id="lf-csv">⬇️ تنزيل السجل (Excel)</button>
       </div>
       ${list.length ? `<div class="u-overauto"><table class="ttable">
         <thead><tr><th>التاريخ</th><th>الحركة</th><th>الهدف</th><th>التفاصيل</th><th>بواسطة</th></tr></thead>

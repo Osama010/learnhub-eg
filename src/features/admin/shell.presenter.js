@@ -1,6 +1,6 @@
 /* Presenter غلاف لوحة الأدمن: بناء السجل والدفعات، مزامنة النسخة العامة، تحديد التاب (دوال صافية). */
 
-const ADMIN_TABS = ["teachers", "students", "subjects", "library", "reports", "analytics", "log", "admins", "profile", "transfer"];
+const ADMIN_TABS = ["teachers", "students", "subjects", "library", "reports", "analytics", "log", "usage", "admins", "profile", "transfer"];
 /** التاب من الـ hash (الافتراضي stats). */
 export function adminTabOf(h) { const t = ADMIN_TABS.find((x) => h === "#/admin/" + x); return t || "stats"; }
 

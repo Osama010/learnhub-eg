@@ -5,10 +5,11 @@ import { renderLogin } from "../auth/login.js";
 import { closing } from "../../shared/common.js";
 import { t4kConfetti } from "../landing/stats.js";
 import { sPingActivity } from "./activity.js";
-import { bindStudentTabs, sExamState, sQuizBlocked, sTeacherLocked, sTeacherName, sUnavailable, sVisible, studentData, studentLoadAll, studentTabs } from "./shell.js";
+import { studentCacheBust, bindStudentTabs, sExamState, sQuizBlocked, sTeacherLocked, sTeacherName, sUnavailable, sVisible, studentData, studentLoadAll, studentTabs } from "./shell.js";
 import { bailIfSignedOut } from "../../shared/toast.js";
 import { normalizeAnswer, sCorrectText, sGivenText, sGradeOne } from "../../domain/quiz.js";
-import { serverNow } from "../../main/data.js";
+import { deleteQuizBoardEntry, getQuizBoardEntry, serverNow, submitAttemptWithBoard } from "../../main/data.js";
+import { BOARD_V, boardId, boardIncDoc } from "../../domain/honor.js";
 import { earnsQuizPoints, gradeSubmission, missingAnswer } from "./quiz-runner.presenter.js";
 import { timerOf } from "../../domain/exam-mode.js";
 import { useCases } from "../../main/compose.js";
@@ -48,6 +49,14 @@ export async function renderStudentTake(id, isExam) {
   if (!isExam && sQuizBlocked(item)) return sUnavailable("حليت الكويز ده قبل كده — الكويز ده بمحاولة واحدة بس.");
   const questions = (isExam ? item.quiz : item.questions) || [];
   if (!questions.length) return sUnavailable("مفيش أسئلة في " + (isExam ? "الامتحان" : "الكويز") + " ده لسه.");
+  // مستند بدء المحاولة بتوقيت السيرفر (حد زمن الحل في القواعد) — بيتكتب لأول حل بس، ولو فشل مش بنعطّل الطالب
+  if (!(studentData.attempts || []).some((x) => (isExam ? x.examId === item.id : x.quizId === item.id))) {
+    try {
+      await useCases.saveQuizStart("att_" + fbStudentId() + "_" + (isExam ? "x_" : "") + item.id, {
+        studentId: fbStudentId(), teacherId: item.teacherId || "", quizId: isExam ? null : item.id, examId: isExam ? item.id : null, at: serverNow(),
+      });
+    } catch (e) { console.warn("تسجيل بدء المحاولة فشل", e); }
+  }
   app.innerHTML = T("student.renderStudentTake_3", { closing, esc, isExam, item, questions, sQuestionHtml, sTeacherName, studentTabs });
   bindStudentTabs();
   document.getElementById("sq-submit").onclick = () => sSubmit(item, questions, isExam);
@@ -109,10 +118,28 @@ async function sSubmit(item, questions, isExam, force) {
   btn.disabled = true;
   if (!retaken) {
     try {
-      await useCases.submitAttempt(docId, data);
+      // لوحة الشرف بتتزيد في نفس دفعة المحاولة (القواعد بتربط الزيادة بالمحاولة دي بالظبط)
+      const bid = boardId(fbStudentId(), item.teacherId || "");
+      let prev = null;
+      try { prev = await getQuizBoardEntry(bid); } catch (_) {}
+      // مستند لوحة قديم (قبل الربط): يتمسح ويبدأ من جديد — تصفير الإحصائيات القديمة
+      if (prev && prev.v !== BOARD_V) {
+        try { await deleteQuizBoardEntry(bid); } catch (_) {}
+        prev = null;
+      }
+      const pct = (score / questions.length) * 100;
+      await submitAttemptWithBoard(docId, data, bid, boardIncDoc({
+        uid: fbStudentId(), teacherId: item.teacherId || "", profile: fbProfile,
+        prev, attemptId: docId, pct, hidden: prev ? !!prev.hidden : false, now: serverNow(),
+      }));
+      studentCacheBust();
     } catch (e) {
       btn.disabled = false;
-      m.className = "msg bad"; m.textContent = "مشكلة في الحفظ: " + (e.message || e);
+      m.className = "msg bad";
+      // رفض القواعد (permission-denied) = غالباً تسليم أسرع من الحد الأدنى لزمن الحل أو امتحان اتقفل: رسالة مفهومة بدل نص خطأ فايربيس الخام
+      m.textContent = e && e.code === "permission-denied"
+        ? "التسليم اترفض: ممكن تكون سلّمت بسرعة جداً (في حد أدنى لوقت الحل) أو الامتحان اتقفل. راجع إجاباتك وجرّب تاني بعد شوية."
+        : "مشكلة في الحفظ: " + (e.message || e);
       return false;
     }
   }

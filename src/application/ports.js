@@ -9,6 +9,7 @@ export const PORTS = {
   StudentRepository: [
     "register",          // (data) -> id        إنشاء طالب جديد (pending) مع createdAt
     "saveAttempt",       // (docId, data) -> void              محاولة كويز/امتحان (محاولة واحدة لكل مستند، بتستبدل القديمة)
+    "saveQuizStart",     // (docId, data) -> void              مستند بدء المحاولة (بتوقيت السيرفر، لحد زمن الحل)
     "changeStatus",      // (id, email|null, status) -> void   student + registration index في دفعة واحدة
     "changeGrade",       // (ids[], grade) -> void             على دفعات 400
     "removeResultsOf",   // (id) -> {attCount, rateCount}      محاولات وتقييمات الطالب

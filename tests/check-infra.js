@@ -69,6 +69,7 @@ const root = path.resolve(__dirname, "..");
   await S.deleteStudent("s2"); ok(!col("students").has("s2"), "deleteStudent");
   // wipeByStudent / detach
   const A = M.activity;
+  await A.saveQuizStart("att_sx_q1", { studentId: "sx", teacherId: "t1", quizId: "q1", examId: null, at: 1 }); ok(col("quizStarts").get("att_sx_q1").quizId === "q1", "saveQuizStart");
   await A.saveAttempt("a1", { studentId: "sx", teacherId: "t1", score: 1 }); await A.saveAttempt("a2", { studentId: "sx", teacherId: "t2" }); await A.saveAttempt("a3", { studentId: "sy", teacherId: "t1" });
   await A.saveRating("sx", "L1", { studentId: "sx", lessonId: "L1", teacherId: "t1", stars: 5 }); ok(col("lessonRatings").has("sx_L1"), "saveRating id");
   ok((await S.wipeByStudent("quizAttempts", "sx")) === 2 && col("quizAttempts").size === 1, "wipeByStudent");
@@ -347,7 +348,12 @@ const root = path.resolve(__dirname, "..");
     await BD.saveQuizBoardEntry("s1_t1", { teacherId: "t1", studentId: "s1", name: "سارة", grade: "g", sum: 150, count: 2, avg: 75, hidden: false });
     await BD.saveQuizBoardEntry("s2_t2", { teacherId: "t2", studentId: "s2", name: "علي", grade: "g", sum: 90, count: 1, avg: 90, hidden: false });
     await BD.saveQuizBoardEntry("s3_t3", { teacherId: "t3", studentId: "s3", name: "x", grade: "g", sum: 1, count: 1, avg: 1, hidden: false });
-    ok((await ids(BD.listQuizBoard(["t1", "t2"]))).join() === "s1_t1,s2_t2", "listQuizBoard by teachers"); }
+    ok((await ids(BD.listQuizBoard(["t1", "t2"]))).join() === "s1_t1,s2_t2", "listQuizBoard by teachers");
+    ok((await BD.getQuizBoardEntry("s1_t1")).count === 2 && (await BD.getQuizBoardEntry("nope")) === null, "getQuizBoardEntry");
+    await BD.updateQuizBoardHidden("s1_t1", true, 7); ok((await BD.getQuizBoardEntry("s1_t1")).hidden === true, "updateQuizBoardHidden");
+    await BD.deleteQuizBoardEntry("s3_t3"); ok((await BD.getQuizBoardEntry("s3_t3")) === null, "deleteQuizBoardEntry");
+    await A.submitAttemptWithBoard("att_s1_qz", { studentId: "s1", teacherId: "t1", quizId: "qz", score: 4, total: 5 }, "s1_t1", { teacherId: "t1", studentId: "s1", name: "سارة", grade: "g", sum: 230, count: 3, avg: 77, hidden: true, v: 2, lastAttempt: "att_s1_qz" });
+    ok(col("quizAttempts").get("att_s1_qz").score === 4 && (await BD.getQuizBoardEntry("s1_t1")).lastAttempt === "att_s1_qz", "submitAttemptWithBoard writes both in one batch"); }
   // ---- تتبّع الفيديو، التقييمات، ولي الأمر، حالة المستخدم
   { const EG = M.engage;
     await EG.saveVideoWatch("s1_l1", { lessonId: "l1", teacherId: "t1", studentId: "s1", stops: { 3: 1 }, rewinds: {}, updatedAt: 1 });
@@ -367,6 +373,11 @@ const root = path.resolve(__dirname, "..");
     ok((await EG.getParentView(code)).studentId === "s1" && (await EG.getParentView("x")) === null, "getParentView");
     ok((await EG.findParentViewOf("s1")).id === code && (await EG.findParentViewOf("zz")) === null, "findParentViewOf");
     await EG.deleteParentView(code); ok((await EG.getParentView(code)) === null, "deleteParentView");
+    // بوابة ولي الأمر: لقطة الطالب تحت مفتاح العيلة
+    await EG.savePortalChild("k1", "s1", { studentId: "s1", name: "س", grade: "g", stats: {}, points: {}, teachers: [], attendance: [], grades: [], lessonsList: [], homework: [], weak: [], updatedAt: 1 });
+    await EG.savePortalChild("k1", "s2", { studentId: "s2", name: "ع", grade: "g", stats: {}, points: {}, teachers: [], attendance: [], grades: [], lessonsList: [], homework: [], weak: [], updatedAt: 2 });
+    ok((await ids(EG.listPortalChildren("k1"))).join() === "s1,s2" && (await EG.listPortalChildren("zz")).length === 0, "listPortalChildren");
+    await EG.deletePortalChild("k1", "s2"); ok((await ids(EG.listPortalChildren("k1"))).join() === "s1", "deletePortalChild");
     ok((await EG.getUserState("u1")) === null, "getUserState missing");
     await EG.saveUserState("u1", { v: { srs: "{}" }, at: { srs: 5 }, updatedAt: 5 });
     await EG.saveUserState("u1", { v: { backupLast: "9" }, at: { backupLast: 9 }, updatedAt: 6 });

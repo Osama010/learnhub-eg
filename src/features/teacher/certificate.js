@@ -3,7 +3,7 @@ import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
 import { closing } from "../../shared/common.js";
-import { bindTeacherTabs, teacherCache, teacherLoad, teacherTabs } from "./dashboard.js";
+import { bindTeacherTabs, teacherCache, teacherLoadFresh, teacherTabs } from "./dashboard.js";
 import { bailIfSignedOut } from "../../shared/toast.js";
 import { waLink } from "../../shared/transfer.js";
 import { getRecipientMode, recipientPickHtml, setRecipientMode } from "./recipient.js";
@@ -162,7 +162,7 @@ export async function renderTeacherCertificate(studentId) {
   if (bailIfSignedOut()) return;
   if (!fbUser) return renderLogin();
   app.innerHTML = T("teacher.renderCert");
-  try { await teacherLoad(); } catch (e) { app.innerHTML = T("teacher.renderCert_2", { e, esc }); return; }
+  try { await teacherLoadFresh(); } catch (e) { app.innerHTML = T("teacher.renderCert_2", { e, esc }); return; }
   const student = (teacherCache || []).find((s) => s.id === studentId);
   if (!student) { app.innerHTML = T("teacher.renderCert_4", { closing, teacherTabs }); bindTeacherTabs(); return; }
   if (!certForm || certFor !== studentId) {

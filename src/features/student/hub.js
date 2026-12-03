@@ -31,6 +31,7 @@ const TOOLS = [
   { ic: "lib", t: "المكتبة", h: "#/student/library" },
   { ic: "cal", t: "القادم", h: "#/student/upcoming" },
   { ic: "clk", t: "حضوري", h: "#/student/attendance" },
+  { ic: "money", t: "مدفوعاتي", h: "#/student/payments" },
   { ic: "chart", t: "تحليلي", h: "#/student/analytics" },
   { ic: "user", t: "ملفي", h: "#/student/profile" },
 ];

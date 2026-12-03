@@ -206,3 +206,12 @@ label.flabel { display: block; font-weight: 700; font-size: 14.5px; color: var(-
 .u-w84px-overhidden-wsnowrap-textellipsis{width:84px!important; overflow:hidden!important; white-space:nowrap!important; text-overflow:ellipsis!important;}
 .u-w90px-overhidden-wsnowrap-textellipsis{width:90px!important; overflow:hidden!important; white-space:nowrap!important; text-overflow:ellipsis!important;}
 .u-wauto{width:auto!important;}
+.u-flex1{flex:1!important;}
+.u-cdark{color:var(--text)!important;}
+.u-w90px-tacenter{width:90px!important; text-align:center!important;}
+.u-fs22px-fw800{font-size:22px!important; font-weight:800!important;}
+.u-fs20px-fw800{font-size:20px!important; font-weight:800!important;}
+.u-fs13px-m6px{font-size:13px!important; margin:6px 0!important;}
+.u-fs125px-mtop8{font-size:12.5px!important; margin-top:8px!important;}
+.u-fs125px-mt4px{font-size:12.5px!important; margin-top:4px!important;}
+.u-mt0{margin-top:0!important;}

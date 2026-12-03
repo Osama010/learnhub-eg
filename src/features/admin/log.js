@@ -7,7 +7,7 @@ import { adminTabsFor, canDo } from "../../domain/permissions.js";
 import { teacherStagesText } from "./subjects.js";
 import { STAGES } from "./subjects.presenter.js";
 import { adminShowStudent, adminShowTeacher, editingTeacherId, set_editingTeacherId } from "./teachers.js";
-import { statusChip } from "../../shared/common.js";
+import { downloadBlob, statusChip } from "../../shared/common.js";
 import { subChip } from "../../shared/subscriptions.js";
 import { appSettings, termCurrent } from "../../shared/terms.js";
 import { alertDialog, confirmDialog, bailIfSignedOut, showToast  } from "../../shared/toast.js";
@@ -16,13 +16,13 @@ import { fmtTs, tsToDate } from "../../domain/format.js";
 import { activeBroadcastText, subFmtDate, subInfo } from "../../domain/subscription.js";
 import { termName } from "../../domain/term.js";
 import { useCases } from "../../main/compose.js";
-import { broadcastUntil, filterAdminLog, studentStatusCounts, validateBroadcastText } from "./log.presenter.js";
+import { adminLogCsv, broadcastUntil, filterAdminLog, studentStatusCounts, validateBroadcastText } from "./log.presenter.js";
 import { adminBackupCardHtml, bindAdminBackup } from "./backup.js";
 
 /* ---------- تاب السجل ----------
    كل حركات الأدمن الحساسة (إضافة/إيقاف/حذف/نقل/دفعات/إعلانات) مرتبة بالأحدث.
    السجل قراءة فقط من اللوحة — مفيش تعديل أو مسح، والقواعد بتمنعهم من أساسه. */
-let logFilter = { action: "", from: "", to: "" };
+let logFilter = { action: "", from: "", to: "", q: "" };
 export function adminLogPage() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   const ACTIONS = ["إضافة مدرس", "تعديل مدرس", "إيقاف مدرس مؤقتًا", "إلغاء إيقاف مدرس", "حذف مدرس نهائيًا", "قبول طالب", "حذف طالب نهائيًا", "نقل جماعي", "تغيير الترم", "إضافة مادة", "حذف مادة", "تسجيل دفعة", "نشر إعلان", "إيقاف إعلان"];
@@ -31,7 +31,15 @@ export function adminLogPage() {
   adminLayout(content + (myAdminAccess().isOwner ? adminBackupCardHtml() : ""), "log");
   if (myAdminAccess().isOwner) bindAdminBackup();
   const lf = (id, key) => { const el = document.getElementById(id); if (el) el.onchange = (e) => { logFilter[key] = e.target.value; adminLogPage(); }; };
-  lf("lf-action", "action"); lf("lf-from", "from"); lf("lf-to", "to");
+  lf("lf-action", "action"); lf("lf-from", "from"); lf("lf-to", "to"); lf("lf-q", "q");
+  const csvBtn = document.getElementById("lf-csv");
+  if (csvBtn) csvBtn.onclick = () => {
+    try {
+      if (!list.length) return showToast("مفيش حركات تتنزّل بالفلاتر دي.", "bad");
+      downloadBlob(new Blob([adminLogCsv(list, fmtTs)], { type: "text/csv;charset=utf-8" }), "سجل-النشاط.csv");
+      showToast("اتنزّل سجل النشاط (CSV) ✅", "good");
+    } catch (e) { showToast("التنزيل ما نفعش: " + (e.message || e), "bad"); }
+  };
 }
 
 export function adminStats() {

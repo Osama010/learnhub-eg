@@ -20,6 +20,11 @@ const tplPayload = JSON.stringify({
 });
 const tplName = "templates-" + createHash("sha256").update(tplPayload).digest("hex").slice(0, 10) + ".json";
 
+/* الـ CSS (8 ملفات بالترتيب) في ملف واحد: طلب واحد بدل 8 في رأس الصفحة (render-blocking). مفيش url() ولا @import جواهم */
+const CSS_FILES = ["src/core/base.css", "src/shared/components.css", "src/shared/topbar.css", "src/shared/brand.css", "src/features/student/student.css", "src/shared/theme.css", "src/features/landing/landing.css", "src/shared/analytics-kit.css"];
+const cssPayload = CSS_FILES.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
+const cssName = "styles-" + createHash("sha256").update(cssPayload).digest("hex").slice(0, 10) + ".css";
+
 const result = await build({
   define: { __TPL_BUNDLE__: JSON.stringify(tplName) },
   entryPoints: [path.join(ROOT, "src/main.js")],
@@ -35,9 +40,10 @@ const result = await build({
 });
 
 fs.writeFileSync(path.join(ROOT, "bundle", tplName), tplPayload);
+fs.writeFileSync(path.join(ROOT, "bundle", cssName), cssPayload);
 fs.writeFileSync(
   path.join(ROOT, "bundle/manifest.json"),
-  JSON.stringify({ builtAt: new Date().toISOString(), entry: "main.js", esbuild: "0.28" }, null, 2) + "\n"
+  JSON.stringify({ builtAt: new Date().toISOString(), entry: "main.js", styles: cssName, esbuild: "0.28" }, null, 2) + "\n"
 );
 
 const outs = Object.entries(result.metafile.outputs);

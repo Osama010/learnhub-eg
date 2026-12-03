@@ -2,7 +2,7 @@ import { analyticsCsv } from "./analytics.presenter.js";
 import { buildXlsx } from "../../domain/xlsx.js";
 import { downloadBlob } from "../../shared/common.js";
 import { showToast } from "../../shared/toast.js";
-import { teacherCache, teacherLoad, teacherLoadLessons } from "./dashboard.js";
+import { teacherCache, teacherLoadFresh, teacherLoadLessons } from "./dashboard.js";
 import { lessonsState } from "./lessons.js";
 import { exportFileName, exportGradesRows, exportStudentsRows } from "./export.presenter.js";
 
@@ -16,7 +16,7 @@ export function mountExportCard(anchorCard) {
     box.innerHTML = '<h2 class="u-fs18px-mt0">📊 تصدير الطلاب والدرجات</h2><p class="muted u-fs125px-m006px">ملف Excel فيه صفحتين: بيانات الطلاب، وجدول الدرجات (نسبة كل طالب في كل كويز وامتحان والمتوسط). أو CSV لو عايز.</p><div class="btnrow"><button type="button" class="btn" id="ex-xlsx">تنزيل Excel (.xlsx)</button><button type="button" class="btn ghost" id="ex-csvg">تنزيل الدرجات CSV</button></div>';
     anchorCard.insertAdjacentElement("afterend", box);
     const data = async () => {
-      await Promise.all([teacherLoad(), teacherLoadLessons()]);
+      await Promise.all([teacherLoadFresh(), teacherLoadLessons()]);
       const s = lessonsState;
       return { students: teacherCache || [], quizzes: s.quizzes, exams: s.exams, attempts: s.attempts };
     };

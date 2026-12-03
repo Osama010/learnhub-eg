@@ -3,7 +3,7 @@ import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
 import { closing } from "../../shared/common.js";
-import { bindTeacherTabs, teacherCache, teacherLoad, teacherLoadLessons, teacherTabs } from "./dashboard.js";
+import { bindTeacherTabs, teacherCache, teacherLoadFresh, teacherLoadLessons, teacherTabs } from "./dashboard.js";
 import { gradeSelectHtml, lessonsState } from "./lessons.js";
 import { STAGE_NAMES } from "./lessons.presenter.js";
 import { resolveStage } from "./announcements.presenter.js";
@@ -37,7 +37,7 @@ export async function renderTeacherFollow() {
   if (bailIfSignedOut()) return;
   if (!fbUser) return renderLogin();
   app.innerHTML = T("teacher.renderFollow");
-  try { await Promise.all([teacherLoad(), teacherLoadLessons()]); } catch (e) { app.innerHTML = T("teacher.renderFollow_2", { e, esc }); return; }
+  try { await Promise.all([teacherLoadFresh(), teacherLoadLessons()]); } catch (e) { app.innerHTML = T("teacher.renderFollow_2", { e, esc }); return; }
   const myStages = (fbProfile && fbProfile.stages) || [];
   followStage = resolveStage(followStage, myStages);
   followMode = getRecipientMode();

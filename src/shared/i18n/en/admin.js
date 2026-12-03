@@ -1,4 +1,8 @@
 export const EN_ADMIN = {
+"بحث بالاسم أو التفاصيل": "Search by name or details",
+"مفيش حركات تتنزّل بالفلاتر دي": "No entries to download with these filters",
+"اتنزّل سجل النشاط (CSV) ✅": "Activity log downloaded (CSV) ✅",
+"التنزيل ما نفعش": "Download failed",
 "أول خطوة": "First step",
 "إلى «": "to «",
 "بنحذف": "Deleting",
@@ -417,5 +421,10 @@ export const EN_ADMIN = {
 "مش عندك صلاحية الحذف النهائي للطلاب.": "You do not have permission to permanently delete students.",
 "مش عندك صلاحية الإعلانات.": "You do not have permission to manage announcements.",
 "مش عندك صلاحية التقارير.": "You do not have permission to view reports.",
-"مش عندك صلاحية المواد والمكتبة.": "You do not have permission to manage subjects and the library."
+"مش عندك صلاحية المواد والمكتبة.": "You do not have permission to manage subjects and the library.",
+"المحتوى + تسجيل المدرسين وإيقافهم وحذف الطلاب. حسابك الأساسي محمي: ميتحذفش ولا يتوقف ولا يتنزّل": "Content + registering, suspending teachers and deleting students. Your founder account is protected: it cannot be deleted, suspended or demoted",
+"تحذير: مستوى «أساسي» بيدي تحكم كامل زيّك بالظبط — ضيفه لحد تثق فيه ثقة كاملة. تقدر توقفه أو تحذفه بعدها في أي وقت، لكن هو كمان هيقدر يضيف مشرفين جدد": "Warning: the owner level gives full control just like you. Only add someone you trust completely. You can suspend or remove them later, but they can also add new supervisors",
+"للمستوى «أساسي» — الأقسام دي بتتفتحله كلها": "For the owner level: all of these sections unlock for them",
+"منح «": "Granting ",
+"صلاحية أدمن أساسي؟ هيكون عنده كل صلاحياتك: يضيف ويحذف مشرفين، يغيّر إعدادات المنصة والمدفوعات، ويحذف مدرسين نهائيًا. تقدر توقفه أو تحذفه في أي وقت — حسابك الأساسي محمي وميتحذفش أبدًا": "owner admin powers? They will have all your permissions: add and remove supervisors, change platform settings and payments, and permanently delete teachers. You can suspend or remove them at any time. Your founder account is protected and can never be deleted"
 };

@@ -46,6 +46,14 @@ export const LEVELS = {
     descEn: "Everything in Content + registering, editing and suspending teachers, and deleting students.",
     perms: ["students_manage", "announce_manage", "reports_view", "log_view", "content_manage", "content_review", "students_delete", "teachers_manage"],
   },
+  /* أساسي (owner): شريك بكل صلاحيات الأدمن الأساسي. قواعد Firestore بتتعامل معاه زي المالك (isOwner)،
+     فالأقسام المقفولة في OWNER_ONLY بتتفتحله كلها. حساب المالك الأصلي محمي في القواعد: ميتحذفش ولا يتوقف ولا يتنزّل. */
+  owner: {
+    ar: "⭐ أساسي (owner)", en: "⭐ Owner",
+    descAr: "كل صلاحيات الأدمن الأساسي من غير استثناء: المشرفين، الإعدادات، المدفوعات، الحذف النهائي للمدرسين، النسخة الاحتياطية، وشاشة الاستهلاك.",
+    descEn: "All owner powers without exception: supervisors, settings, payments, permanent teacher deletion, backup, and the usage screen.",
+    perms: PERM_KEYS,
+  },
 };
 
 export const LEVEL_KEYS = Object.keys(LEVELS);
@@ -70,6 +78,7 @@ export const ADMIN_TABS = [
   { id: "library", hash: "#/admin/library", label: "المكتبة العامة", perm: "content_manage" },
   { id: "reports", hash: "#/admin/reports", label: "التقارير", perm: "reports_view" },
   { id: "log", hash: "#/admin/log", label: "السجل", perm: "log_view" },
+  { id: "usage", hash: "#/admin/usage", label: "الاستهلاك 📈", perm: "", owner: true },
   { id: "admins", hash: "#/admin/admins", label: "المشرفين", perm: "" },
 ];
 
@@ -95,6 +104,12 @@ export function resolveAdminAccess({ email, doc, ownerEmail }) {
     return { isOwner: true, isStaff: true, active: true, level: "owner", perms };
   }
   if (!doc) return { isOwner: false, isStaff: false, active: false, level: "", perms: {} };
+  // شريك أساسي (co-owner): مستنده level=owner ونشط — زي المالك بالظبط، ومطابق لقاعدة isOwner في Firestore
+  if (doc.level === "owner" && doc.active !== false) {
+    const perms = {};
+    PERM_KEYS.forEach((k) => { perms[k] = true; });
+    return { isOwner: true, isStaff: true, active: true, level: "owner", perms };
+  }
   const level = levelOf(doc);
   const perms = {};
   PERM_DEFS.forEach((d) => {
@@ -108,7 +123,7 @@ export const canDo = (acc, key) => !!acc && (acc.isOwner || (acc.active !== fals
 
 /* التابات المسموحة لطاقم معين */
 export function adminTabsFor(acc) {
-  return ADMIN_TABS.filter((t) => !t.perm || canDo(acc, t.perm));
+  return ADMIN_TABS.filter((t) => (!t.owner || (acc && acc.isOwner)) && (!t.perm || canDo(acc, t.perm)));
 }
 
 /* بناء مستند مشرف للحفظ: المستوى + خريطة الصلاحيات النهائية (كل المفاتيح، true/false).

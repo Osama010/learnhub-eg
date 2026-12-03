@@ -3,7 +3,7 @@ import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
 import { closing, downloadBlob } from "../../shared/common.js";
-import { bindTeacherTabs, studentQuizAvg, teacherCache, teacherLoad, teacherLoadLessons, teacherShowStudent, teacherTabs } from "./dashboard.js";
+import { bindTeacherTabs, studentQuizAvg, teacherCache, teacherLoadFresh, teacherLoadLessons, teacherShowStudent, teacherTabs } from "./dashboard.js";
 import { quizAttemptsFor, lessonsState } from "./lessons.js";
 import { bailIfSignedOut } from "../../shared/toast.js";
 import { GRADES, gradesOfStage } from "../../domain/student.js";
@@ -46,7 +46,7 @@ export async function renderTeacherReports() {
   if (bailIfSignedOut()) return; // رندر متأخر بعد الخروج يرجع للدخول
   if (!fbUser) return renderLogin();
   app.innerHTML = T("teacher.renderTeacherReports");
-  try { await Promise.all([teacherLoad(), teacherLoadLessons()]); }
+  try { await Promise.all([teacherLoadFresh(), teacherLoadLessons()]); }
   catch (e) { app.innerHTML = T("teacher.renderTeacherReports_2", { e, esc }); return; }
   const rep = buildTeacherReport();
   const myStages = (fbProfile && fbProfile.stages) || [];

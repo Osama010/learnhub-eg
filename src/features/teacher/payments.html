@@ -1,0 +1,168 @@
+<!-- قوالب الواجهة لموديول features/teacher/payments.js (مدفوعات الشهرية). -->
+<!-- @@ teacher.renderPay |  -->
+<div class="spin">بنحمل المدفوعات...</div>
+<!-- @@ teacher.renderPay_2 | e,esc -->
+<p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
+<!-- @@ teacher.renderPay_3 | esc,teacherTabs,payMonth,monthLbl,gradeCardHtml,gradeOptions,groupOptions,fGrade,fGroup -->
+<div class="hdr"><h1>💰 المدفوعات</h1></div>
+${teacherTabs("payments")}
+<div class="card">
+  <div class="btnrow u-justspacebetween">
+    <button type="button" class="btn sm" id="pay-prev">الشهر اللي قبله ◀</button>
+    <b class="u-fs17px" id="pay-mlbl">${esc(monthLbl)}</b>
+    <button type="button" class="btn sm" id="pay-next">الشهر اللي بعده ▶</button>
+  </div>
+</div>
+${gradeCardHtml}
+<div id="pay-sum"></div>
+<div class="card">
+  <div class="fgrid">
+    <div><label class="flabel" for="pay-fgrade">الصف</label><select id="pay-fgrade" class="inp">${gradeOptions}</select></div>
+    <div><label class="flabel" for="pay-fgroup">المجموعة</label><select id="pay-fgroup" class="inp">${groupOptions}</select></div>
+  </div>
+  <label class="flabel" for="pay-q">بحث بالاسم</label>
+  <input id="pay-q" class="inp" type="search" placeholder="🔍 اكتب اسم الطالب" autocomplete="off">
+</div>
+<div id="pay-list"></div>
+<div class="card center">
+  <div class="btnrow u-justcenter" style="gap:8px">
+    <a class="btn" href="#/teacher/payments/settings">⚙️ مبالغ الشهر والمبالغ الخاصة</a>
+    <button type="button" class="btn ghost" id="pay-export" title="تنزيل ملف Excel فيه صفوف الشهر المعروضة دلوقتي (بعد الفلترة)">⬇️ تصدير الشهر (Excel)</button>
+  </div>
+</div>
+<!-- @@ teacher.payGradeCard | esc,gradeLbl,view,monthLbl -->
+<div class="card">
+  <div class="btnrow u-justspacebetween">
+    <div>
+      <span class="muted">مبلغ الشهر (${esc(gradeLbl)})</span>
+      <div class="u-fs22px-fw800" style="color:var(--amber-dark,#b45309)">${view.current > 0 ? view.current + " ج.م" : "لسه ما اتحددش"}</div>
+      ${view.pending ? `<div class="muted u-fs125px">من ${esc(monthLbl(view.pending.from))}: ${view.pending.amount} ج.م</div>` : ""}
+    </div>
+    <a class="btn sm" href="#/teacher/payments/settings">✏️ تغيير مبلغ الصف</a>
+  </div>
+</div>
+<!-- @@ teacher.paySumHtml | sum,pct -->
+<div class="card">
+  <div class="btnrow u-justspacebetween u-tacenter">
+    <div><b class="u-fs20px" style="color:#15803d">${sum.paid}</b><div class="muted u-fs125px">دفعوا</div></div>
+    <div><b class="u-fs20px" style="color:#b45309">${sum.part}</b><div class="muted u-fs125px">دفع جزء</div></div>
+    <div><b class="u-fs20px" style="color:#b91c1c">${sum.unpaid}</b><div class="muted u-fs125px">لسه</div></div>
+    <div><b class="u-fs20px" style="color:#b45309">${sum.collected}</b><div class="muted u-fs125px">المحصّل (من ${sum.expected} ج.م)</div></div>
+  </div>
+  <div style="height:9px;border-radius:9px;background:var(--line,#e2e8f0);margin-top:10px;overflow:hidden"><i style="display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#2dd4a7,#14b8a6);width:${pct}%"></i></div>
+</div>
+<!-- @@ teacher.payListHtml | esc,rows,waLinkOf,fmtDay,statusChipCls,STATUS_LABEL -->
+${rows.length ? rows.map((r) => `<div class="card">
+  <div class="btnrow u-justspacebetween"><b class="u-fs16px">${esc(r.name)}</b><span class="${statusChipCls(r.status)}">${STATUS_LABEL[r.status]}</span></div>
+  <div class="muted u-fs13px-m6px">
+    <span>المطلوب <b class="u-cdark">${r.required > 0 ? r.required + " ج.م" : "—"}</b></span>
+    ${r.hasOverride ? ` <span class="chip amber">مبلغ خاص</span>` : ""}
+    ${r.grade ? ` · ${esc(r.grade)}` : ""}${r.group ? ` · ${esc(r.group)}` : ""}
+    ${r.paid > 0 ? ` · دفع <b class="u-cdark">${r.paid} ج.م</b>${r.paidAt ? " يوم " + esc(fmtDay(r.paidAt)) : ""}` : ""}
+    ${r.status === "part" ? ` · باقي <b style="color:#b91c1c">${r.remaining} ج.م</b>` : ""}
+  </div>
+  <div class="btnrow">
+    ${r.status !== "paid" ? `<button type="button" class="btn sm main" data-rec="${r.id}">💰 تسجيل دفع</button>` : `<button type="button" class="btn sm" data-edit="${r.id}">✏️ تعديل الدفع</button>`}
+    ${r.status !== "paid" && r.parentPhone ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLinkOf(r)}">📱 تذكير واتساب</a>` : ""}
+    <a class="btn sm" href="#/teacher/payments/student/${r.id}">📋 سجل الطالب</a>
+  </div>
+</div>`).join("") : `<div class="card center muted">مفيش طلاب مطابقين للفلتر.</div>`}
+<!-- @@ teacher.payDlg | esc,title,row,mode,today,monthLbl -->
+<div class="detailcard">
+  <h3 class="u-tacenter">${title}</h3>
+  <p class="muted u-tacenter u-mt0">الدفع بيتسجل بإيدك، مفيش دفع أونلاين.</p>
+  <label class="flabel">الطالب</label>
+  <div class="inp">${esc(row.name)} — ${esc(row.grade)}</div>
+  <div class="fgrid">
+    <div><label class="flabel">الشهر</label><div class="inp">${esc(monthLbl)}</div></div>
+    <div><label class="flabel" for="payd-date">تاريخ الدفع</label><input id="payd-date" class="inp" type="date" value="${esc(today)}"></div>
+  </div>
+  <label class="flabel" for="payd-amount">${mode === "edit" ? "إجمالي اللي دفعه (ج.م)" : "المبلغ اللي دفعه دلوقتي (ج.م)"}</label>
+  <input id="payd-amount" class="inp u-fs20px-fw800" type="number" min="1" max="1000000" inputmode="numeric" value="${row.suggest}">
+  <p class="muted u-fs125px-mt4px">المطلوب منه الشهر ده: ${row.required > 0 ? row.required + " ج.م" : "لسه ما اتحددش"}${row.hasOverride ? " (مبلغ خاص)" : ""}${mode === "record" && row.paid > 0 ? " · دافع قبل كده: " + row.paid + " ج.م · الباقي: " + row.remaining + " ج.م" : ""}</p>
+  <label class="flabel" for="payd-note">ملاحظة (اختياري)</label>
+  <input id="payd-note" class="inp" maxlength="200" placeholder="مثال: دفع كاش مع الأب" value="${esc(row.note || "")}">
+  <div id="payd-msg" class="msg" style="display:none"></div>
+  <div class="btnrow" style="margin-top:14px">
+    <button type="button" class="btn main u-flex1" id="payd-ok">✅ تأكيد التسجيل</button>
+    <button type="button" class="btn u-flex1" id="payd-cancel">إلغاء</button>
+  </div>
+</div>
+<!-- @@ teacher.renderPayLedger |  -->
+<div class="spin">بنحمل سجل الطالب...</div>
+<!-- @@ teacher.renderPayLedger_2 | esc,closing,student,sumHtml,monthsHtml,logHtml,monthlyLbl -->
+<div class="hdr">
+  <a class="btn sm" href="#/teacher/payments">→ رجوع للمدفوعات</a>
+  <h1 class="u-mt10px">📋 سجل مدفوعات ${esc(student.name || "")}</h1>
+  <p class="muted">${esc(student.grade || "")} · المبلغ الشهري ${monthlyLbl}</p>
+</div>
+${sumHtml}
+<div class="card"><b>الشهور</b>${monthsHtml}</div>
+<div class="card"><b>🕘 سجل التعديلات</b><p class="muted">كل تعديل أو مسح بيتسجل ومبيتمسحش.</p>${logHtml}</div>
+${closing()}
+<!-- @@ teacher.payLedgerSum | esc,sum -->
+<div class="card">
+  <div class="btnrow u-justspacebetween u-tacenter">
+    <div><b class="u-fs20px" style="color:#15803d">${sum.paid}</b><div class="muted u-fs125px">شهور مدفوعة</div></div>
+    <div><b class="u-fs20px" style="color:#b45309">${sum.part}</b><div class="muted u-fs125px">دفع جزء</div></div>
+    <div><b class="u-fs20px" style="color:#b91c1c">${sum.unpaid}</b><div class="muted u-fs125px">شهور لسه</div></div>
+    <div><b class="u-fs20px" style="color:#b45309">${sum.collected}</b><div class="muted u-fs125px">إجمالي المدفوع ج.م</div></div>
+  </div>
+</div>
+<!-- @@ teacher.payLedgerRows | esc,rows,monthLabel,fmtDay,statusChipCls,STATUS_LABEL -->
+${rows.map((r) => `<div class="btnrow u-justspacebetween" style="border-bottom:1px solid var(--line);padding:11px 0">
+  <div><b>${esc(monthLabel(r.month))}</b>
+    <div class="muted u-fs125px">${r.paid > 0 ? "دفع " + r.paid + " ج.م" + (r.paidAt ? " يوم " + esc(fmtDay(r.paidAt)) : "") : (r.required > 0 ? "المطلوب " + r.required + " ج.م" : "لسه ما اتحددش مبلغ")}${r.note ? " · " + esc(r.note) : ""}</div>
+  </div>
+  <span class="btnrow u-m0">
+    <span class="${statusChipCls(r.status)}">${STATUS_LABEL[r.status]}</span>
+    ${r.status !== "paid" ? `<button type="button" class="btn sm main" data-rec="${r.month}">💰 تسجيل</button>` : `<button type="button" class="btn sm" data-edit="${r.month}">✏️ تعديل</button>`}
+    ${r.paid > 0 ? `<button type="button" class="btn sm danger" data-del="${r.month}">🗑️ مسح</button>` : ""}
+  </span>
+</div>`).join("")}
+<!-- @@ teacher.payLogRows | esc,logs,fmtTs -->
+${logs.length ? logs.map((l) => `<div style="border-inline-start:3px solid var(--line);padding:2px 10px;margin:8px 0" class="u-fs13px">
+  <b class="u-cdark">${esc(l.studentName || "")}</b> ${esc(l.text || "")}<br><span class="muted">${esc(fmtTs(l.at))}</span>
+</div>`).join("") : `<p class="muted">لسه مفيش تعديلات.</p>`}
+<!-- @@ teacher.renderPaySet |  -->
+<div class="spin">بنحمل إعدادات المبالغ...</div>
+<!-- @@ teacher.renderPaySet_2 | esc,closing,gradeRowsHtml,overrideRowsHtml,curMonthLbl -->
+<div class="hdr">
+  <a class="btn sm" href="#/teacher/payments">→ رجوع للمدفوعات</a>
+  <h1 class="u-mt10px">⚙️ مبالغ الشهر</h1>
+  <p class="muted">مبلغ ثابت لكل صف، وأي طالب جديد بياخده تلقائي. تقدر تغيّر مبلغ طالب معين.</p>
+</div>
+<div class="card"><b>مبلغ كل صف (ج.م في الشهر)</b>
+  ${gradeRowsHtml}
+  <p class="muted u-fs125px-mtop8">تغيير مبلغ الصف بيطبّق من الشهر الجاي بس. الشهور اللي فاتت ما بتتغيرش.</p>
+</div>
+<div class="card"><b>طلاب بمبلغ خاص</b><p class="muted">مبلغ نهائي بالجنيه، من غير نسب. بيشتغل من الشهر الحالي ومبيغيّرش الشهور اللي فاتت.</p>
+  ${overrideRowsHtml}
+  <div style="margin-top:10px"><button type="button" class="btn main" id="payov-add">➕ مبلغ خاص لطالب</button></div>
+</div>
+${closing()}
+<!-- @@ teacher.payGradeRows | esc,rows -->
+${rows.length ? rows.map((g) => `<div class="btnrow u-justspacebetween" style="border-bottom:1px solid var(--line);padding:11px 0">
+  <span>${esc(g.grade)}${g.pending ? `<div class="muted u-fs125px">هيبقى ${g.pending.amount} ج.م من ${esc(g.pendingFrom)}</div>` : ""}</span>
+  <span class="btnrow u-m0"><input class="inp u-w90px-tacenter" type="number" min="0" max="1000000" inputmode="numeric" id="payg-${esc(g.key)}" value="${g.current || ""}" placeholder="0"><button type="button" class="btn sm main" data-saveg="${esc(g.key)}">حفظ</button></span>
+</div>`).join("") : `<p class="muted">مفيش صفوف في ملفك لسه.</p>`}
+<!-- @@ teacher.payOverrideRows | esc,rows -->
+${rows.length ? rows.map((o) => `<div class="btnrow u-justspacebetween" style="border-bottom:1px solid var(--line);padding:11px 0">
+  <span>${esc(o.name)}${o.note ? `<div class="muted u-fs125px">ملاحظة: ${esc(o.note)}</div>` : ""}</span>
+  <span class="btnrow u-m0"><input class="inp u-w90px-tacenter" type="number" min="0" max="1000000" inputmode="numeric" id="payo-${o.id}" value="${o.amount}"><button type="button" class="btn sm" data-saveo="${o.id}">حفظ</button><button type="button" class="btn sm danger" data-delo="${o.id}">↩️ رجّع مبلغ الصف</button></span>
+</div>`).join("") : `<p class="muted">مفيش مبالغ خاصة لسه.</p>`}
+<!-- @@ teacher.payOvDlg | esc,options -->
+<div class="detailcard">
+  <h3 class="u-tacenter">➕ مبلغ خاص لطالب</h3>
+  <label class="flabel" for="payov-st">الطالب</label>
+  <select id="payov-st" class="inp">${options}</select>
+  <label class="flabel" for="payov-amount">المبلغ النهائي (ج.م في الشهر)</label>
+  <input id="payov-amount" class="inp" type="number" min="0" max="1000000" inputmode="numeric" placeholder="مثال: 200">
+  <label class="flabel" for="payov-note">ملاحظة (اختياري)</label>
+  <input id="payov-note" class="inp" maxlength="100" placeholder="مثال: أخو طالب تاني">
+  <div id="payov-msg" class="msg" style="display:none"></div>
+  <div class="btnrow" style="margin-top:14px">
+    <button type="button" class="btn main u-flex1" id="payov-ok">✅ حفظ</button>
+    <button type="button" class="btn u-flex1" id="payov-cancel">إلغاء</button>
+  </div>
+</div>

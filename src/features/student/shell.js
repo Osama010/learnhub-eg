@@ -73,7 +73,24 @@ export function sTeacherChip(tid, nameFallback) {
   return av + esc(nm);
 }
 
-export async function studentLoadAll() {
+/* توفير القراءات: النداءات المتزامنة بتتشارك نفس التحميل (كانت الدروس والكويزات بتتقرا مرتين وقت الدخول)،
+   والنتيجة بتتحفظ دقيقتين لنفس الطالب ونفس المدرسين. أي كتابة من الطالب (محاولة كويز / تقييم) بتفضّي الكاش. */
+const LOAD_TTL_MS = 120000;
+let loadKey = "", loadAt = 0, loadInflight = null;
+export function studentCacheBust() { loadAt = 0; loadInflight = null; loadKey = ""; }
+export function studentLoadAll() {
+  const key = fbStudentId() + "|" + (((fbProfile && fbProfile.teacherIds) || []).join(","));
+  if (key === loadKey) {
+    if (loadInflight) return loadInflight;
+    if (Date.now() - loadAt < LOAD_TTL_MS) return Promise.resolve();
+  }
+  loadKey = key;
+  const p = studentLoadAllNow().then(() => { loadAt = Date.now(); }, (e) => { loadAt = 0; loadKey = ""; throw e; })
+    .finally(() => { if (loadInflight === p) loadInflight = null; });
+  loadInflight = p;
+  return p;
+}
+async function studentLoadAllNow() {
   const allTids = ((fbProfile && fbProfile.teacherIds) || []).slice(0, 30);
   // محتوى المدرس الموقوف عن الطالب محظور بقواعد الأمان — ما نطلبهوش أصلاً عشان الاستعلام ما يترفضش كله.
   // أسماء المدرسين (teachersPublic) بنجيبها لكل المدرسين عشان كارت القفل يظهر باسم المدرس.
@@ -201,6 +218,7 @@ export async function sRate(lessonId, stars) {
   if (!l) return;
   try {
     await saveRating(fbStudentId(), lessonId, newRating({ lessonId, lesson: l, studentId: fbStudentId(), stars, now: serverNow() }));
+    studentCacheBust();
     showToast("شكراً! تقييمك اتسجل.", "good");
     renderStudentLesson(lessonId);
   } catch (e) { showToast("مشكلة في حفظ التقييم، جرّب تاني.", "bad"); }

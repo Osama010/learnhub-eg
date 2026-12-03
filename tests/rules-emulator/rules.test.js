@@ -47,6 +47,25 @@ const ok = (name, p) => p.then(() => { pass++; console.log("PASS", name); }, (e)
   await ok("support changes own level DENIED", assertFails(supS.collection("admins").doc("sup-support@x.com").update({ level: "full" })));
   await ok("support deletes admin DENIED", assertFails(supS.collection("admins").doc("new@x.com").delete()));
   await ok("owner deletes non-owner admin", assertSucceeds(owner.collection("admins").doc("new@x.com").delete()));
+  // شريك أساسي (co-owner): مستند admins بمستوى owner نشط بيدي كل صلاحيات المالك
+  await ok("owner creates co-owner", assertSucceeds(owner.collection("admins").doc("partner@x.com").set({ email: "partner@x.com", name: "شريك", level: "owner", active: true })));
+  const co = auth("co1", "partner@x.com");
+  await ok("co-owner writes settings", assertSucceeds(co.collection("settings").doc("app").set({ currentTerm: 1 })));
+  await ok("co-owner writes promo", assertSucceeds(co.collection("promoCodes").doc("Y").set({ code: "Y" })));
+  await ok("co-owner creates admin", assertSucceeds(co.collection("admins").doc("n2@x.com").set({ email: "n2@x.com", name: "ج", level: "support", active: true })));
+  await ok("co-owner deletes other admin", assertSucceeds(co.collection("admins").doc("n2@x.com").delete()));
+  await ok("co-owner changes own PIN", assertSucceeds(co.collection("admins").doc("partner@x.com").update({ pinHash: "h".repeat(64) })));
+  // حماية حساب المالك الأصلي: ميتنزّلش ولا يتوقف ولا يتحذف — حتى من شريك أساسي أو من نفسه
+  await ok("co-owner demotes founder DENIED", assertFails(co.collection("admins").doc(OWNER).update({ level: "full" })));
+  await ok("co-owner suspends founder DENIED", assertFails(co.collection("admins").doc(OWNER).update({ active: false })));
+  await ok("co-owner deletes founder DENIED", assertFails(co.collection("admins").doc(OWNER).delete()));
+  await ok("founder self-demote DENIED", assertFails(owner.collection("admins").doc(OWNER).update({ level: "full" })));
+  await ok("founder own PIN change", assertSucceeds(owner.collection("admins").doc(OWNER).update({ pinHash: "h".repeat(64) })));
+  // إيقاف الشريك بيسحب كل صلاحيات المالك فورًا، وحذفه مسموح للمالك
+  await ok("owner suspends co-owner", assertSucceeds(owner.collection("admins").doc("partner@x.com").update({ active: false })));
+  await ok("suspended co-owner settings DENIED", assertFails(co.collection("settings").doc("app").set({ currentTerm: 2 })));
+  await ok("suspended co-owner creates admin DENIED", assertFails(co.collection("admins").doc("n3@x.com").set({ email: "n3@x.com", name: "ح", level: "support" })));
+  await ok("owner deletes co-owner", assertSucceeds(owner.collection("admins").doc("partner@x.com").delete()));
   // adminPins: كل مشرف يقرا/يكتب بتاعه بس
   await ok("support reads own adminPin", assertSucceeds(supS.collection("adminPins").doc("sup-support@x.com").get()));
   await ok("support reads OTHER adminPin DENIED", assertFails(supS.collection("adminPins").doc("sup-full@x.com").get()));
@@ -146,11 +165,9 @@ const ok = (name, p) => p.then(() => { pass++; console.log("PASS", name); }, (e)
   await ok("teacher answers request", assertSucceeds(teacher.collection("gradeRequests").doc("s1").update({ status: "accepted", answeredAt: 1, answeredBy: "مدرس" })));
   await ok("teacher re-answers answered request DENIED", assertFails(teacher.collection("gradeRequests").doc("s1").update({ status: "rejected", answeredAt: 2, answeredBy: "مدرس" })));
   await ok("stranger creates request DENIED", assertFails(stranger.collection("gradeRequests").doc("zz").set(grDoc("zz"))));
-  // quizBoard bounds
-  const bd = (sum, count) => ({ teacherId: "t1", studentId: "s1", name: "طالب", grade: G4, sum, count, avg: sum / count, hidden: false, updatedAt: 1 });
-  await ok("board create", assertSucceeds(stA.collection("quizBoard").doc("s1_t1").set(bd(50, 1))));
-  await ok("board update +80/+1", assertSucceeds(stA.collection("quizBoard").doc("s1_t1").set(bd(130, 2))));
-  await ok("board update +500 DENIED", assertFails(stA.collection("quizBoard").doc("s1_t1").set(bd(630, 3))));
+  // quizBoard: ربط بمحاولة فعلية متغطي في tests/rules/quiz-security.test.js؛ هنا: الإنشاء من غير ربط مرفوض
+  const bd = (sum, count) => ({ teacherId: "t1", studentId: "s1", name: "طالب", grade: G4, sum, count, avg: sum / count, hidden: false, updatedAt: 1, v: 2, lastAttempt: "att_s1_none" });
+  await ok("board create unbound DENIED", assertFails(stA.collection("quizBoard").doc("s1_t1").set(bd(50, 1))));
   // broadcasts + legacy + suspended
   await ok("support writes broadcast", assertSucceeds(supS.collection("broadcasts").doc("current").set({ text: "x", audience: "all" })));
   await ok("no-announce toggle sup writes broadcast DENIED", assertFails(supNoAnn.collection("broadcasts").doc("current").set({ text: "x" })));

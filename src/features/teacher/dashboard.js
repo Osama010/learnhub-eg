@@ -5,7 +5,8 @@ import { bindLangSync } from "../../shared/lang-sync.js";
 import { app, esc } from "../../core/utils.js";
 import { aboutTeaserHtml, bindAboutTeaser, loadAboutSettings } from "../about/about.js";
 import { renderLogin } from "../auth/login.js";
-import { closing } from "../../shared/common.js";
+import { closing, downloadBlob } from "../../shared/common.js";
+import { backupStudentsCsv } from "./backup.presenter.js";
 import { dashGradeFilter, set_dashGradeFilter, lessonsState } from "./lessons.js";
 import { openStudentNotes } from "./notes.js";
 import { broadcastBannerHtml } from "../../shared/subscriptions.js";
@@ -37,6 +38,7 @@ const TNAV = [
   ["home", "🏠", "الرئيسية", "#/teacher"], ["attendance", "✋", "الحضور", "#/teacher/attendance"], ["students", "🎓", "طلابي", "#/teacher/students"],
   ["lessons", "📚", "الدروس", "#/teacher/lessons"], ["msgs", "💬", "رسائل", "#/teacher/bulk"], ["groups", "👥", "المجموعات", "#/teacher/groups"],
   ["homework", "📝", "الواجبات", "#/teacher/homework"], ["analytics", "📊", "التحليل", "#/teacher/analytics"], ["announcements", "📢", "الإعلانات", "#/teacher/announcements"],
+  ["payments", "💰", "المدفوعات", "#/teacher/payments"],
   ["follow", "🔎", "المتابعة", "#/teacher/follow"], ["reports", "📄", "التقارير", "#/teacher/reports"], ["add", "➕", "إضافة طلاب", "#/teacher/add-students"],
 ];
 const TTAB_OF = { students: "students", attendance: "attendance", lessons: "lessons", bulk: "msgs", profile: "" };
@@ -53,7 +55,17 @@ export function bindTeacherTabs() {
   bindLangSync();
 }
 
+/* توفير القراءات: فتح اللوحة تاني خلال دقيقة من آخر تحميل لنفس المدرس بيستخدم نفس البيانات (التحميل = كل الطلاب + المحاولات + التقييمات).
+   أي نداء مباشر لـ teacherLoad (بعد قبول/رفض/نقل طالب...) بيحمّل جديد دايمًا. */
+let tlAt = 0, tlUid = "";
+const TL_TTL_MS = 60000;
+export function teacherCacheBust() { tlAt = 0; }
+export function teacherLoadFresh() {
+  if (teacherCache && tlUid === fbUser.uid && Date.now() - tlAt < TL_TTL_MS) return Promise.resolve();
+  return teacherLoad();
+}
 export async function teacherLoad() {
+  const uid0 = fbUser.uid;
   const [snap, at, rt] = await Promise.all([
     listStudentsOfTeacher(fbUser.uid),
     listAttemptsOfTeacher(fbUser.uid),
@@ -62,6 +74,7 @@ export async function teacherLoad() {
   teacherCache = newestFirst(snap);
   lessonsState.attempts = at;
   lessonsState.ratings = rt;
+  tlAt = Date.now(); tlUid = uid0;
 }
 
 /* لوحة الشرف الأسبوعية: أوائل كل صف من طلاب المدرس حسب نقاط الأسبوع (بتتصفر كل جمعة).
@@ -140,7 +153,7 @@ export async function renderTeacherDash() {
   let bcData = null, weekActs = [], addReqs = [], grqs = [];
   try {
     const [, bc, rq, gr, tg, , act] = await Promise.all([
-      teacherLoad(),
+      teacherLoadFresh(),
       soft(getBroadcast(), null),
       soft(listPendingRequestsOfTeacher(fbUser.uid), []),
       soft(listGradeRequestsOfTeacher(fbUser.uid), []),
@@ -167,6 +180,14 @@ export async function renderTeacherDash() {
   document.querySelectorAll("[data-ss]").forEach((b) => b.onclick = () => teacherSuspendToggle(b.dataset.ss, true));
   document.querySelectorAll("[data-us]").forEach((b) => b.onclick = () => teacherSuspendToggle(b.dataset.us, false));
   document.querySelectorAll("[data-spop]").forEach((b) => b.onclick = () => teacherShowStudent(b.dataset.spop));
+  const stExp = document.getElementById("st-export");
+  if (stExp) stExp.onclick = () => {
+    try {
+      const shown = dashGradeFilter ? approved.filter((x) => x.grade === dashGradeFilter) : approved;
+      downloadBlob(new Blob([backupStudentsCsv(shown)], { type: "text/csv;charset=utf-8" }), "t4k-students-" + new Date().toISOString().slice(0, 10) + ".csv");
+      showToast("اتنزل ملف الطلاب ✅");
+    } catch (e) { showToast("معرفتش أصدّر الملف. جرّب تاني."); }
+  };
   document.querySelectorAll("[data-mvg]").forEach((b) => b.onclick = () => { const st = teacherCache.find((x) => x.id === b.dataset.mvg); if (st) openMoveGroupDialog(st, teacherGroups, () => renderTeacherDash()); });
   document.querySelectorAll("[data-snotes]").forEach((b) => b.onclick = () => openStudentNotes(b.dataset.snotes));
   document.querySelectorAll("[data-grq-ok]").forEach((b) => b.onclick = () => teacherAnswerGradeReq(b.dataset.grqOk, true));

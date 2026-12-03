@@ -1,7 +1,7 @@
 <!-- قوالب الواجهة لموديول features/landing/landing.js. كل قالب بيبدأ بسطر @@ فيه اسمه والمتغيرات اللي بياخدها. الـ ${...} بتتحسب وقت العرض. -->
 <!-- @@ app.renderLanding |  -->
 <div class="spin">ثانية واحدة...</div>
-<!-- @@ app.renderLanding_2 | LANDING_FEATURES,LOGO_FULL_SVG,a,aboutPhotoHtml,aboutRich,closing,esc,paras,skills,st,themeIcon,waUrl -->
+<!-- @@ app.renderLanding_2 | LOGO_FULL_SVG,a,aboutPhotoHtml,closing,esc,greeting,st,themeIcon,waUrl -->
 <div class="landing">
     <header class="lp-nav">
       <a class="lp-brand" href="./" aria-label="المستر">${LOGO_FULL_SVG}</a>
@@ -12,110 +12,163 @@
           <div class="lp-ddm"><a href="student/" data-login="student"><i>🎓</i><span><b>دخول طالب</b><small>دروسك واختباراتك</small></span></a><a href="teacher/" data-login="teacher"><i><svg width="22" height="22" viewBox="0 0 96 96" fill="none"><rect x="8" y="10" width="52" height="34" rx="5" fill="#0f766e"/><circle cx="68" cy="38" r="11" fill="#f59e0b"/><path d="M46 88c0-14 10-24 22-24s22 10 22 24" fill="#f59e0b"/></svg></i><span><b>دخول مدرس</b><small>طلابك وتقاريرك</small></span></a><a href="admin/" data-login="admin"><i>🛠️</i><span><b>الإدارة</b><small>أدمن ومشرفين</small></span></a></div></div>
       </div>
     </header>
-    <section class="lp-hero">
-      <div class="lp-herotxt">
-        <span class="lp-kick">🎓 للطلاب</span>
-        <h1>كل دروسك واختباراتك<br><span class="lp-hl">في مكان واحد</span></h1>
-        <p class="lp-lead">شاهد الدروس، حل الاختبارات، وتابع مستواك مع مدرسينك، من أي مكان وفي أي وقت.</p>
-        <p class="lp-sub">المدرس بيرفع الدروس والاختبارات، وإنت بتذاكر بالسرعة اللي تناسبك وتشوف نتيجتك وتقدمك أول بأول.</p>
-        <ul class="lp-chips">
-          <li><i>🎬</i> دروس فيديو تشوفها وقت ما تحب</li>
-          <li><i>📝</i> اختبارات بنتيجة فورية</li>
-          <li><i>📈</i> متابعة لمستواك وتقدمك</li>
-          <li><i>👨‍🏫</i> بتذاكر مع مدرسينك على نفس المنصة</li>
-        </ul>
-        <div class="lp-btns">
-          <a class="lp-btn" href="student/" data-login="student">ابدأ كطالب</a>
-          <a class="lp-btn o" href="#/" data-goto="lp-about">تعرف على المنصة</a>
+
+    <section class="lnc-hero">
+      <div class="lnc-blob lnc-blob1"></div><div class="lnc-blob lnc-blob2"></div>
+      <span class="lnc-fico lnc-fi1">🏆</span><span class="lnc-fico lnc-fi2">✏️</span><span class="lnc-fico lnc-fi3">🎥</span>
+      <span class="lnc-fico lnc-fi4">⭐</span><span class="lnc-fico lnc-fi5">📚</span><span class="lnc-fico lnc-fi6">⚡</span>
+      <div class="lnc-wrap lnc-herogrid">
+        <div>
+          <span class="lnc-greet">${esc(greeting)}</span>
+          <h1>ذاكر بمزاجك…<br>واطلع <span class="lnc-gradtext">الأوائل</span> 🏆</h1>
+          <p class="lnc-sub">دروس فيديو تتفرّج عليها وقت ما تحب، كويزات بنتيجة فورية، نقاط ولوحة شرف، وتقرير لولي أمرك بيتبعت على واتساب بضغطة وبوابة متابعة يشوفها في أي وقت — كل ده في مكان واحد، ومن موبايلك.</p>
+          <div class="lnc-ctarow">
+            <a class="lnc-btn lnc-btq" href="student/" data-login="student">🚀 ابدأ دلوقتي</a>
+            <a class="lnc-btn lnc-bghost" href="teacher/" data-login="teacher">👨‍🏫 أنا مدرس</a>
+          </div>
+          <div class="lnc-herostats">
+            <div class="lnc-stat"><b data-count="${esc(st.students)}">0</b><span>طالب بيذاكر</span></div>
+            <div class="lnc-stat"><b data-count="${esc(st.lessons)}">0</b><span>درس فيديو</span></div>
+            <div class="lnc-stat"><b data-count="${esc(st.quizzes)}">0</b><span>كويز وامتحان</span></div>
+            <div class="lnc-stat"><b>24/7</b><span>متاح ليك</span></div>
+          </div>
         </div>
-      </div>
-      <div class="lp-video" id="lp-video">
-        <video id="lp-vid" muted loop playsinline preload="none" poster="assets/intro-poster.jpg" aria-label="فيديو تعريفي عن المنصة">
-          <source src="assets/intro.mp4" type="video/mp4">
-        </video>
-        <div class="lp-vfall" id="lp-vfall"><b>فيديو تعريفي عن المنصة</b><span>قريباً</span></div>
-        <div class="lp-vhint" id="lp-vhint">▶️ اضغط للتشغيل</div>
-        <button type="button" class="lp-snd" id="lp-snd" aria-pressed="false"><span id="lp-sndico">🔇</span> <span id="lp-sndtxt">تشغيل الصوت</span></button>
+        <div class="lnc-photozone">
+          <div class="lnc-photorring">
+            <div class="lnc-photoin">${aboutPhotoHtml(a, 280)}</div>
+          </div>
+          <div class="lnc-fbadge lnc-fb1">✅ حضور النهاردة اتسجّل</div>
+          <div class="lnc-fbadge lnc-fb2">🏅 +20 نقطة من آخر كويز</div>
+          <div class="lnc-fbadge lnc-fb3">📄 تقرير ولي أمر جاهز للإرسال</div>
+          <div class="lnc-fbadge lnc-fb4">🔥 سلسلة مذاكرة: 7 أيام ورا بعض</div>
+        </div>
       </div>
     </section>
-    <div class="lp-wrap">
-      <section class="lp-stats rv">
-        <div><b data-count="${esc(st.students)}">0</b><span>طالب</span></div>
-        <div class="am"><b data-count="${esc(st.lessons)}">0</b><span>درس</span></div>
-        <div><b data-count="${esc(st.quizzes)}">0</b><span>اختبار</span></div>
-      </section>
-      <section class="lp-sec rv" id="lp-about">
-        <h2 class="lp-h">عن المنصة</h2>
-        <div class="lp-feat">${LANDING_FEATURES.map((f, i) => `<div class="rv" style="transition-delay:${i * 80}ms;"><i>${f[0]}</i><b>${f[1]}</b><span>${f[2]}</span></div>`).join("")}</div>
-      </section>
-      <section class="lp-sec rv" id="lp-start">
-        <h2 class="lp-h">ابدأ مع المستر</h2>
-        <p class="mg-sub">اختار أنت مين وهتلاقي كل اللي محتاجه في مكان واحد.</p>
-        <div class="mg-tabs" role="tablist">
-          <button type="button" class="mg-tab on" role="tab" aria-selected="true" data-st="s"><i>🎓</i> <span>أنا طالب</span></button>
-          <button type="button" class="mg-tab" role="tab" aria-selected="false" data-st="t"><i>📚</i> <span>أنا مدرس</span></button>
-        </div>
-        <div class="mg-panel on" role="tabpanel" data-sp="s">
-          <div class="mg-hero s">
-        <div class="lp-tchtxt">
-          <span class="lp-tag">للطلاب</span>
-          <h2>أنت طالب؟</h2>
-          <p>سجّل بنفسك واختار مدرسك، وأول ما يوافق على طلبك تبدأ مذاكرة.</p>
-          <ul><li>دروس فيديو في أي وقت</li><li>اختبارات بنتيجة فورية</li><li>لوحة الشرف وترتيب الأوائل</li><li>التسجيل بيوصل لمدرسك وينتظر موافقته</li></ul>
-        </div>
-        <div class="lp-tchart"><div class="lp-ic"><svg width="96" height="96" viewBox="0 0 96 96" fill="none"><path d="M48 14 6 34l42 20 42-20z" fill="#fff" fill-opacity=".92"/><path d="M24 46v16c0 6 11 12 24 12s24-6 24-12V46L48 58z" fill="#fbbf24"/><path d="M88 36v22" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/></svg></div><div class="lp-mini"><b>300+</b><span>درس</span></div><div class="lp-mini b"><b>🏆</b><span>لوحة الشرف</span></div></div>
-          </div>
-          <ol class="mg-steps">
-              <li><b>سجّل حسابك</b><span>اكتب بياناتك واختار مدرسينك من صفحة التسجيل.</span></li>
-              <li><b>استنى موافقة المدرس</b><span>المدرس بيراجع طلبك ويقبله.</span></li>
-              <li><b>ادخل وابدأ</b><span>ادخل بإيميلك والرقم السري اللي سجلت بيه، واختار باسوردك، وابدأ دروسك واختباراتك.</span></li>
-            </ol>
-          <div class="mg-cta"><a class="lp-amber" href="student/" data-login="student">دخول الطلاب</a><a class="lp-btn o" href="#/register">سجّل كطالب</a></div>
-        </div>
-        <div class="mg-panel" role="tabpanel" data-sp="t">
-          <div class="mg-hero">
-        <div class="lp-tchtxt">
-          <span class="lp-tag">للمدرسين</span>
-          <h2>أنت مدرس؟</h2>
-          <p>المستر يديك مكان واحد تشرح فيه وتتابع طلابك من غير تعقيد.</p>
-          <ul><li>رفع الدروس بالفيديو وملفات PDF</li><li>اختبارات وامتحانات بنتيجة فورية</li><li>متابعة الطلاب وتقارير جاهزة</li></ul>
-        </div>
-        <div class="lp-tchart"><div class="lp-ic"><svg width="96" height="96" viewBox="0 0 96 96" fill="none"><rect x="8" y="10" width="52" height="34" rx="5" fill="#fff" fill-opacity=".9"/><path d="M16 22h30M16 30h22" stroke="#0f766e" stroke-width="4" stroke-linecap="round"/><circle cx="68" cy="38" r="11" fill="#fbbf24"/><path d="M46 88c0-14 10-24 22-24s22 10 22 24" fill="#fbbf24"/></svg></div><div class="lp-mini"><b>1,010+</b><span>طالب</span></div><div class="lp-mini b"><b>92٪</b><span>نسبة الحضور</span></div></div>
-          </div>
-          <ol class="mg-steps t">
-              <li><b>ابعت طلب حساب</b><span>املا نموذج طلب حساب المدرس ببياناتك ومادتك.</span></li>
-              <li><b>الأدمن يراجع طلبك</b><span>لو اتقبل الطلب الأدمن بيفعّل حسابك ويوصلك طريقة الدخول.</span></li>
-              <li><b>ادخل وارفع محتواك</b><span>ادخل بإيميلك والباسورد، وضيف دروسك واختباراتك وتابع طلابك.</span></li>
-            </ol>
-          <div class="mg-cta"><a class="lp-amber" href="teacher/" data-login="teacher">دخول المدرسين</a><a class="lp-btn o" href="#/teacher-request">اطلب حساب مدرس</a></div>
-        </div>
-        <div class="lp-install"><span>📲 تقدر تثبّت المنصة على موبايلك وتفتحها زي أي تطبيق.</span><button type="button" class="lp-btn o" id="lp-install">ثبّت المنصة على موبايلك</button></div>
-      </section>
 
+    <div class="lnc-ticker"><div class="lnc-tickerin">
+      <span>دروس فيديو</span><span class="a">✦</span><span>كويزات بنتيجة فورية</span><span class="a">✦</span><span>نقاط ولوحة شرف</span><span class="a">✦</span><span>تقارير واتساب وبوابة لولي الأمر</span><span class="a">✦</span><span>حضور وغياب</span><span class="a">✦</span><span>أوائل الأسبوع</span><span class="a">✦</span>
+      <span>دروس فيديو</span><span class="a">✦</span><span>كويزات بنتيجة فورية</span><span class="a">✦</span><span>نقاط ولوحة شرف</span><span class="a">✦</span><span>تقارير واتساب وبوابة لولي الأمر</span><span class="a">✦</span><span>حضور وغياب</span><span class="a">✦</span><span>أوائل الأسبوع</span><span class="a">✦</span>
+    </div></div>
+
+    <section class="lnc-sec">
+      <div class="lnc-wrap">
+        <div class="lnc-sechead">
+          <span class="lnc-kick">أول خطوة</span>
+          <h2>قولنا <span class="lnc-gradtext">أنت مين؟</span> ونوصّلك لحتتك</h2>
+        </div>
+        <div class="lnc-whogrid" id="lnc-who">
+          <button type="button" class="lnc-who" data-who="s">
+            <span class="ic">🎓</span>
+            <b>أنا طالب</b>
+            <span>هتلاقي دروسك وكويزاتك ونقاطك وترتيبك في صفّك… يومك الدراسي كله من مكان واحد.</span>
+          </button>
+          <button type="button" class="lnc-who" data-who="p">
+            <span class="ic">👨‍👩‍👦</span>
+            <b>أنا ولي أمر</b>
+            <span>تقرير حضور ودرجات ابنك بيتبعتلك على واتساب، وعندك بوابة متابعة تشوف منها مستواه في أي وقت — من غير ما تنزّل حاجة ولا تعمل حساب.</span>
+          </button>
+          <button type="button" class="lnc-who" data-who="b">
+            <span class="ic">👀</span>
+            <b>بتفرّج بس</b>
+            <span>خد جولة حرّة في الصفحة: جرّب الألغاز تحت وشوف المميزات ورحلتك خطوة بخطوة، وسجّل لما تقتنع.</span>
+          </button>
+        </div>
+        <div class="lnc-whoreveal" id="lnc-whoreveal" style="display:none"></div>
+      </div>
+    </section>
+
+    <section class="lnc-sec" id="lnc-puzzles">
+      <div class="lnc-wrap">
+        <div class="lnc-sechead">
+          <span class="lnc-kick">من غير تسجيل</span>
+          <h2>🧩 ألغاز <span class="lnc-gradtext">اليوم</span></h2>
+          <p class="lnc-secsub">3 ألغاز ورا بعض من مخزون كبير — حلّ اللغز عشان ييجي اللي بعده مكانه، وكل ما تفتح الصفحة تلاقي ألغاز جديدة 🔥</p>
+        </div>
+        <div class="pz-grid" id="pz-root"></div>
+      </div>
+    </section>
+
+    <section class="lnc-sec">
+      <div class="lnc-wrap">
+        <div class="lnc-sechead">
+          <span class="lnc-kick">للطالب وللمدرس</span>
+          <h2>كل اللي محتاجه… <span class="lnc-gradtext">في مكان واحد</span></h2>
+        </div>
+        <div class="lnc-bento">
+          <div class="lnc-bcard lnc-bwide">
+            <span class="ic">⚡</span>
+            <b>كويزات بنتيجة فورية</b>
+            <p>تخلّص الكويز، نتيجتك ودرجتك وترتيبك يظهروا في نفس اللحظة — وتعرف غلطت في إيه والصح إيه.</p>
+          </div>
+          <div class="lnc-bcard lnc-bwarm">
+            <span class="ic">📱</span>
+            <b>تقارير وبوابة لولي الأمر</b>
+            <p>تقرير حضور ودرجات ابنك بيتبعت على واتساب بضغطة — وبوابة ولي الأمر تخليه يشوف التقرير الكامل المحدّث في أي وقت برقمه وكود، من غير تسجيل ولا تحميل.</p>
+          </div>
+          <div class="lnc-bcard">
+            <span class="ic">🖐️</span>
+            <b>حضور وغياب</b>
+            <p>سجّل يوم بيوم، وولي الأمر في الصورة دايماً.</p>
+          </div>
+          <div class="lnc-bcard">
+            <span class="ic">🏅</span>
+            <b>نقاط وأوائل الأسبوع</b>
+            <p>اكسب نقاط من ذاكرتك واطلع في لوحة شرف صفّك — المنافسة بتحلّى.</p>
+          </div>
+          <div class="lnc-bcard">
+            <span class="ic">📲</span>
+            <b>من أي موبايل</b>
+            <p>بيفتح بسرعة حتى على أضعف نت، وبالعربي والإنجليزي.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lnc-sec">
+      <div class="lnc-wrap">
+        <div class="lnc-sechead">
+          <span class="lnc-kick">خطوة بخطوة</span>
+          <h2><span class="lnc-gradtext">رحلتك</span> لحد يوم الامتحان</h2>
+        </div>
+        <div class="lnc-journey">
+          <div class="lnc-jline"></div>
+          <div class="lnc-jgrid">
+            <div class="lnc-jstep"><span class="n">📝</span><b>المحطة 1: سجّل</b><p>اختار مدرّسك وصفك في دقيقة، بالعربي وبس.</p></div>
+            <div class="lnc-jstep"><span class="n">📚</span><b>المحطة 2: ذاكر واكسب</b><p>دروس وكويزات وواجبات… وكل خطوة بنقاط.</p></div>
+            <div class="lnc-jstep"><span class="n">🏆</span><b>المحطة 3: نافس</b><p>اطلع لوحة شرف صفّك وكمّل سلسلة مذاكرتك متقطّعش.</p></div>
+            <div class="lnc-jstep"><span class="n">🏁</span><b>خط النهاية</b><p>تدخل الامتحان وأنت واثق ومرتّب كل حاجة.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="lp-wrap">
       <section class="lp-sec rv" id="lp-faq">
         <h2 class="lp-h">أسئلة شائعة</h2>
         <div class="lp-faq">
-          <details><summary>أسجّل إزاي كطالب؟</summary><p>اضغط "ابدأ كطالب" ثم "سجّل حسابك من هنا". اكتب اسمك وإيميلك وسنتك الدراسية وأرقام التليفون، واختار رقم سري، واختار مدرسينك. بعد ما المدرس يقبل طلبك تقدر تدخل.</p></details>
+          <details><summary>أسجّل إزاي كطالب؟</summary><p>اضغط "ابدأ دلوقتي" ثم "سجّل حسابك من هنا". اكتب اسمك وإيميلك وسنتك الدراسية وأرقام التليفون، واختار رقم سري، واختار مدرسينك. بعد ما المدرس يقبل طلبك تقدر تدخل.</p></details>
           <details><summary>هل المنصة مجانية؟</summary><p>إنشاء الحساب على المنصة نفسه مفيهوش خطوة دفع. تفاصيل أي اشتراك أو سعر بتسألها لمدرسك، ولو محتاج توضيح كلّمنا على واتساب.</p></details>
-          <details><summary>إزاي أنضم كمدرس؟</summary><p>اضغط "اطلب حساب مدرس" واكتب بياناتك ومادتك. الأدمن بيراجع الطلب، ولو اتقبل بيفعّل حسابك ويوصلك طريقة الدخول.</p></details>
+          <details><summary>أنا ولي أمر، أتابع ابني إزاي؟</summary><p>المدرس بيبعتلك على واتساب تقرير فيه لينك بوابة ولي الأمر وكود من 10 أرقام. افتح اللينك وادخل برقم تليفونك والكود وهتلاقي تقرير ابنك الكامل محدّث — من غير ما تعمل حساب ولا تنزّل تطبيق.</p></details>
+          <details><summary>إزاي أنضم كمدرس؟</summary><p>اضغط "أنا مدرس" واطلب حساب مدرس ببياناتك ومادتك. الأدمن بيراجع الطلب، ولو اتقبل بيفعّل حسابك ويوصلك طريقة الدخول.</p></details>
           <details><summary>نسيت الباسورد، أعمل إيه؟</summary><p>المدرس: اضغط "نسيت الباسورد" في نافذة الدخول وهيوصلك رابط على إيميلك. الطالب: كلّم مدرسك أو الدعم على واتساب.</p></details>
           <details><summary>أقدر أفتح المنصة من الموبايل؟</summary><p>أيوه، المنصة بتشتغل على الموبايل والكمبيوتر، وتقدر تثبّتها على الشاشة الرئيسية من زرار "ثبّت المنصة على موبايلك".</p></details>
           <details><summary>عندي مشكلة أو سؤال تاني</summary><p>كلّمنا على واتساب من الزرار الأخضر في ركن الصفحة، وهنرد عليك.</p></details>
         </div>
       </section>
 
-      <section class="lp-sec rv" id="lp-contact">
-        <h2 class="lp-h">تواصل معنا</h2>
-        <div class="lp-contact">
-          <p>عندك سؤال أو محتاج مساعدة؟ كلمنا على واتساب وهنرد عليك.</p>
-          ${waUrl ? `<a class="lp-wabtn" data-wa href="${waUrl}" target="_blank" rel="noopener">💬 كلمنا على واتساب</a>` : ""}
+      <section class="lnc-sec">
+        <div class="lnc-wrap">
+          <div class="lnc-final">
+            <h2>جاهز تبدأ رحلتك؟ 🚀</h2>
+            <p>سجّل حسابك في دقيقة وكمّل رحلتك. المكان ده معمول ليك.</p>
+            <div class="lnc-ctarow">
+              <a class="lnc-btn lnc-bam" href="student/" data-login="student">🚀 ابدأ دلوقتي</a>
+              <a class="lnc-btn lnc-bghostw" href="teacher/" data-login="teacher">👨‍🏫 أنا مدرس</a>
+              ${waUrl ? `<a class="lnc-btn lnc-bwa" data-wa href="${waUrl}" target="_blank" rel="noopener">💬 كلّمنا واتساب</a>` : ""}
+            </div>
+          </div>
+          <div class="lp-install"><span>📲 تقدر تثبّت المنصة على موبايلك وتفتحها زي أي تطبيق.</span><button type="button" class="lp-btn o" id="lp-install">ثبّت المنصة على موبايلك</button></div>
         </div>
-      </section>
-
-      <section class="lp-final rv">
-        <h2>جاهز تبدأ؟</h2>
-        <p class="lp-finalsub">للطلاب والمدرسين: اختار دخولك</p>
-        <div class="lp-btns"><a class="lp-amber" href="student/" data-login="student">دخول الطلاب</a><a class="lp-amber" href="teacher/" data-login="teacher">دخول المدرسين</a></div>
       </section>
 
       ${closing()}

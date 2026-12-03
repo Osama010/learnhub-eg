@@ -3,7 +3,7 @@ import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
 import { closing } from "../../shared/common.js";
-import { bindTeacherTabs, teacherCache, teacherLoad, teacherTabs } from "./dashboard.js";
+import { bindTeacherTabs, teacherCache, teacherLoadFresh, teacherTabs } from "./dashboard.js";
 import { gradeSelectHtml } from "./lessons.js";
 import { STAGE_NAMES } from "./lessons.presenter.js";
 import { resolveStage } from "./announcements.presenter.js";
@@ -51,7 +51,7 @@ export async function renderTeacherBulk() {
   if (bailIfSignedOut()) return;
   if (!fbUser) return renderLogin();
   app.innerHTML = T("teacher.renderBulk");
-  try { await teacherLoad(); } catch (e) { app.innerHTML = T("teacher.renderBulk_2", { e, esc }); return; }
+  try { await teacherLoadFresh(); } catch (e) { app.innerHTML = T("teacher.renderBulk_2", { e, esc }); return; }
   const myStages = (fbProfile && fbProfile.stages) || [];
   bulkMode = getRecipientMode();
   bulkStage = resolveStage(bulkStage, myStages);

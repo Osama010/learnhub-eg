@@ -2,7 +2,7 @@ import { usSet } from "../../shared/user-state.js";
 import { T } from "../../core/templates.js";
 import { fbProfile, fbUser } from "../../core/session.js";
 import { downloadBlob } from "../../shared/common.js";
-import { teacherCache, teacherLoad, teacherLoadLessons } from "./dashboard.js";
+import { teacherCache, teacherLoad, teacherLoadLessons , teacherLoadFresh} from "./dashboard.js";
 import { lessonsState } from "./lessons.js";
 import { showToast } from "../../shared/toast.js";
 import { getLessonMedia } from "../../main/data.js";
@@ -23,7 +23,7 @@ async function collectMedia(lessons) {
 }
 
 async function collect() {
-  await Promise.all([teacherLoad(), teacherLoadLessons()]);
+  await Promise.all([teacherLoadFresh(), teacherLoadLessons()]);
   const teacher = { id: fbUser.uid, name: (fbProfile && fbProfile.name) || "" };
   return buildBackup({ teacher, students: teacherCache || [], lessons: lessonsState.lessons, quizzes: lessonsState.quizzes, exams: lessonsState.exams, attempts: lessonsState.attempts, ratings: lessonsState.ratings, media: await collectMedia(lessonsState.lessons), now: new Date() });
 }

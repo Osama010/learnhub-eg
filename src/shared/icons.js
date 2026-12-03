@@ -16,6 +16,7 @@ const P = {
  "mega": "<path d=\"M3 11v2l12 5V6zM15 9a4 4 0 0 1 0 6M6 14l1 5h3l-1-4\"/>",
  "star": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"/>",
  "rank": "<path d=\"M5 21V11h4v10M10 21V4h4v17M15 21v-7h4v7\"/>",
- "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>"
+ "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>",
+ "money": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/><path d=\"M6 12h.01M18 12h.01\"/>"
 };
 export const ico = (n) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (P[n] || "") + "</svg>";

@@ -1,7 +1,7 @@
 // لوحة شرف الكويزات: دوال صافية
 const fs = require("fs");
 const src = fs.readFileSync(__dirname + "/../src/domain/honor.js", "utf8").replace(/export /g, "");
-const m = new Function(src + "; return {quizStatsOf,boardDoc,boardId,boardKey,topOfBoard};")();
+const m = new Function(src + "; return {quizStatsOf,boardDoc,boardId,boardKey,topOfBoard,boardIncDoc,BOARD_V};")();
 let f = 0; const ok = (c, n) => { if (!c) { f++; console.log("FAIL", n); } };
 const at = [{ teacherId: "t", score: 8, total: 10 }, { teacherId: "t", score: 5, total: 10 }, { teacherId: "x", score: 1, total: 10 }, { teacherId: "t", score: 0, total: 0 }];
 const st = m.quizStatsOf(at, "t");
@@ -11,7 +11,7 @@ const d = m.boardDoc({ uid: "u", teacherId: "t", profile: { name: "سارة أح
 ok(d.name === "سارة" && d.studentId === "u" && Object.keys(d).length === 9, "doc first name only");
 ok(m.boardId("u", "t") === "u_t", "id");
 ok(m.boardKey(st, true) !== m.boardKey(st, false), "key");
-const E = (id, name, avg, count, o) => Object.assign({ studentId: id, name, grade: "g", sum: avg * count, count, hidden: false }, o);
+const E = (id, name, avg, count, o) => Object.assign({ studentId: id, name, grade: "g", sum: avg * count, count, hidden: false, v: 2 }, o);
 const es = [E("a", "أ", 90, 3), E("b", "ب", 95, 1), E("c", "ج", 80, 4), E("d", "د", 99, 5, { hidden: true }), E("e", "هـ", 70, 2, { grade: "other" }), E("me", "أنا", 50, 2), E("a", "أ", 60, 1, { teacherId: "t2" })];
 const r = m.topOfBoard(es, { grade: "g", uid: "me" });
 ok(r.top.map((x) => x.studentId).join() === "a,c,me", "top order, hidden/low-count/other-grade excluded: " + r.top.map((x) => x.studentId));
@@ -22,4 +22,11 @@ const r2 = m.topOfBoard(big, { grade: "g", uid: "me" });
 ok(r2.top.length === 5 && r2.me.rank === 10 && !r2.top.some((x) => x.me), "outside top 5");
 const h = m.topOfBoard([E("me", "أنا", 99, 3, { hidden: true }), E("a", "أ", 50, 2)], { grade: "g", uid: "me" });
 ok(h.top.length === 1 && h.top[0].studentId === "a" && h.me.hidden, "my hidden stays out of the board");
+// بند 2: لوحة مربوطة بمحاولة فعلية + تصفير القديم
+const i1 = m.boardIncDoc({ uid: "u", teacherId: "t", profile: { name: "سارة أحمد", grade: "g" }, prev: null, attemptId: "att_u_q1", pct: 80, hidden: false, now: 5 });
+ok(i1.count === 1 && i1.sum === 80 && i1.avg === 80 && i1.v === m.BOARD_V && i1.lastAttempt === "att_u_q1", "inc first");
+const i2 = m.boardIncDoc({ uid: "u", teacherId: "t", profile: { name: "سارة أحمد", grade: "g" }, prev: i1, attemptId: "att_u_q2", pct: 100, hidden: true, now: 6 });
+ok(i2.count === 2 && i2.sum === 180 && i2.avg === 90 && i2.hidden === true && i2.lastAttempt === "att_u_q2", "inc second keeps hidden");
+const old = m.topOfBoard([E("a", "أ", 90, 3, { v: undefined }), E("b", "ب", 80, 3), E("me", "أنا", 50, 2, { v: 1 })], { grade: "g", uid: "me" });
+ok(old.top.map((x) => x.studentId).join() === "b", "old v docs ignored (stats zeroed): " + old.top.map((x) => x.studentId));
 console.log(f ? "honor: " + f + " FAIL" : "honor: all pass"); process.exit(f ? 1 : 0);

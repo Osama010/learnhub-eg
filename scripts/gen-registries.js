@@ -30,6 +30,11 @@ const SKIP_DIR = /^(vendor\/pdfjs\/|assets\/photos\/|assets\/fonts\/)/;
 /* وضع التجميع: بوجود bundle/manifest.json (نتيجة npm run build) الموديولات المصدرية مابتتخزنش مسبقًا
    (الشظايا المجمعة بديلها)، وtheme-init.js يفضل خارج الحزمة لأنه سكربت head عادي. */
 const BUNDLED = fs.existsSync(path.join(ROOT, "bundle/manifest.json"));
+/* CSS: في الوضع المجمّع 8 ملفات بتتحمّل كملف واحد (bundle/styles-<hash>.css) من اسمه في manifest.json */
+const CSS_FILES = ["src/core/base.css", "src/shared/components.css", "src/shared/topbar.css", "src/shared/brand.css", "src/features/student/student.css", "src/shared/theme.css", "src/features/landing/landing.css", "src/shared/analytics-kit.css"];
+const STYLES = BUNDLED ? (JSON.parse(fs.readFileSync(path.join(ROOT, "bundle/manifest.json"), "utf8")).styles || "") : "";
+const cssLinks = (pre) => (STYLES ? [`<link rel="stylesheet" href="${pre}bundle/${STYLES}">`] : CSS_FILES.map((f) => `<link rel="stylesheet" href="${pre}${f}">`)).join("\n");
+const CSS_RE = (pre) => new RegExp("(?:<link rel=\"stylesheet\" href=\"" + pre.replace(/\./g, "\\.") + "(?:src/[^\"]+\\.css|bundle/styles-[0-9a-f]+\\.css)\">\\n?)+");
 function shellList() {
   const out = ["./", "./index.html", "./manifest.webmanifest"];
   for (const d of ["admin", "student", "teacher"]) out.push("./" + d + "/", "./" + d + "/manifest.webmanifest", "./" + d + "/portal.js");
@@ -58,6 +63,7 @@ const PORTAL_HTML = (p) => `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${p.title}</title>
 <meta name="robots" content="noindex">
+<link rel="preconnect" href="https://www.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
@@ -70,14 +76,7 @@ const PORTAL_HTML = (p) => `<!DOCTYPE html>
 <meta name="apple-mobile-web-app-title" content="${p.title}">
 <script src="portal.js"></script>
 <script src="../src/theme-init.js"></script>
-<link rel="stylesheet" href="../src/core/base.css">
-<link rel="stylesheet" href="../src/shared/components.css">
-<link rel="stylesheet" href="../src/shared/topbar.css">
-<link rel="stylesheet" href="../src/shared/brand.css">
-<link rel="stylesheet" href="../src/features/student/student.css">
-<link rel="stylesheet" href="../src/shared/theme.css">
-<link rel="stylesheet" href="../src/features/landing/landing.css">
-<link rel="stylesheet" href="../src/shared/analytics-kit.css">
+${cssLinks("../")}
 </head>
 <body>
 <div id="app"></div>
@@ -119,7 +118,9 @@ apply("src/templates.json", tplJson, "src/templates.json (" + templates.length +
   const next = BUNDLED
     ? html.replace('<script type="module" src="src/main.js"></script>', '<script type="module" src="bundle/main.js"></script>')
     : html.replace('<script type="module" src="bundle/main.js"></script>', '<script type="module" src="src/main.js"></script>');
-  apply(p, next, "index.html (مرجع " + (BUNDLED ? "bundle" : "src") + "/main.js)");
+  const withCss = next.replace(CSS_RE(""), cssLinks("") + "\n");
+  const withPre = withCss.includes('href="https://www.gstatic.com"') ? withCss : withCss.replace('<link rel="preconnect" href="https://fonts.googleapis.com">', '<link rel="preconnect" href="https://www.gstatic.com">\n<link rel="preconnect" href="https://fonts.googleapis.com">');
+  apply(p, withPre, "index.html (مرجع " + (BUNDLED ? "bundle" : "src") + "/main.js)");
 }
 
 const rulesSrc = fs.readFileSync(path.join(ROOT, "docs/firestore.rules"), "utf8");

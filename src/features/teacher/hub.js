@@ -9,7 +9,7 @@ import { waLink } from "../../shared/transfer.js";
 import { bailIfSignedOut } from "../../shared/toast.js";
 import { getBroadcast } from "../../main/data.js";
 import { lessonsState } from "./lessons.js";
-import { bindTeacherTabs, teacherCache, teacherLoad, teacherTabs } from "./dashboard.js";
+import { bindTeacherTabs, teacherCache, teacherLoadFresh, teacherTabs } from "./dashboard.js";
 import { buildHubModel, lateOfGrade, weeklyDigest } from "./hub.presenter.js";
 
 const MORE = [
@@ -32,7 +32,7 @@ export async function renderTeacherHub() {
   const att = await import("./attendance.js");
   const dom = await import("../../domain/attendance.js");
   const today = dom.todayKey();
-  try { await teacherLoad(); }
+  try { await teacherLoadFresh(); }
   catch (e) { app.innerHTML = T("teacher.renderTeacherDash_2", { e, esc }); return; }
   let sessions = [];
   try { sessions = await att.loadMonth(dom.monthKey(today)); } catch (_) {}

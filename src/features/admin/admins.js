@@ -55,6 +55,10 @@ function adminSupervisorDialog(email) {
   const syncCards = () => {
     const sel = (ov.querySelector('input[name="sv-level"]:checked') || {}).value;
     ov.querySelectorAll(".sv-level").forEach((c) => { c.style.border = c.dataset.level === sel ? "2px solid var(--primary)" : ""; });
+    const isOwnerSel = sel === "owner";
+    const w = ov.querySelector("#sv-ownerwarn"); if (w) w.style.display = isOwnerSel ? "" : "none";
+    const lt = ov.querySelector("#sv-locked-title"); if (lt) lt.textContent = isOwnerSel ? "🔓 للمستوى «أساسي» — الأقسام دي بتتفتحله كلها" : "🔒 للأدمن الأساسي فقط (مش بتتاح لأي مشرف)";
+    const lk = ov.querySelector("#sv-locked"); if (lk) lk.style.opacity = isOwnerSel ? "1" : ".75";
   };
   ov.querySelectorAll('input[name="sv-level"]').forEach((r) => r.onchange = () => {
     applyLevel(r.value);
@@ -70,6 +74,8 @@ function adminSupervisorDialog(email) {
     const inp = validateSupervisorInput(ov.querySelector("#sv-name").value, editing ? editing.id : ov.querySelector("#sv-email").value, level);
     if (inp.error) { m.className = "msg bad"; m.textContent = inp.error; return; }
     if (!editing && (adminCache.admins || []).some((a) => a.id === inp.email)) { m.className = "msg bad"; m.textContent = "الإيميل ده مسجل مشرف أصلاً."; return; }
+    // مستوى «أساسي» = تحكم كامل: تأكيد صريح برسالة توضح الخطر قبل الحفظ
+    if (inp.level === "owner" && !await confirmDialog(`منح «${inp.name}» (${inp.email}) صلاحية أدمن أساسي؟ هيكون عنده كل صلاحياتك: يضيف ويحذف مشرفين، يغيّر إعدادات المنصة والمدفوعات، ويحذف مدرسين نهائيًا. تقدر توقفه أو تحذفه في أي وقت — حسابك الأساسي محمي وميتحذفش أبدًا.`)) return;
     const btn = ov.querySelector("#sv-save");
     btn.disabled = true;
     m.className = "msg"; m.textContent = "بنحفظ...";

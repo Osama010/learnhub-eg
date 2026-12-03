@@ -1,0 +1,28 @@
+<!-- قوالب الواجهة لموديول features/student/payments.js (مدفوعاتي). -->
+<!-- @@ student.renderPay |  -->
+<div class="spin">بنحمل مدفوعاتك...</div>
+<!-- @@ student.renderPay_2 | e,esc -->
+<p class="msg bad">مشكلة في التحميل: ${esc(e.message || e)}</p>
+<!-- @@ student.renderPay_3 | studentTabs,teachersHtml,closing -->
+${studentTabs("home")}
+<div class="hdr"><h1>💰 مدفوعاتي</h1></div>
+${teachersHtml}
+<p class="muted u-tacenter">الدفع بيتسجل من مدرسك. لو فيه غلط كلمه.</p>
+${closing()}
+<!-- @@ student.payTeacherCard | esc,t,monthlyLbl,curChipHtml,rowsHtml -->
+<div class="card">
+  <h2 class="u-fs18px-mt0">${esc(t.name)}</h2>
+  <div class="card center" style="background:var(--primary-soft)">
+    <div class="muted">المطلوب كل شهر</div>
+    <div class="u-fs22px-fw800" style="color:var(--amber-dark,#b45309)">${monthlyLbl}</div>
+    ${curChipHtml}
+  </div>
+  ${rowsHtml}
+</div>
+<!-- @@ student.payRows | esc,rows,monthLabel,fmtDay,statusChipCls,STATUS_LABEL -->
+${rows.map((r) => `<div class="btnrow u-justspacebetween" style="border-bottom:1px solid var(--line);padding:11px 0">
+  <div><b>${esc(monthLabel(r.month))}</b>
+    <div class="muted u-fs125px">${r.paid > 0 ? "دفعت " + r.paid + " ج.م" + (r.paidAt ? " يوم " + esc(fmtDay(r.paidAt)) : "") : (r.required > 0 ? "لسه ما اتسجلش دفع" : "لسه ما اتحددش مبلغ")}</div>
+  </div>
+  <span class="${statusChipCls(r.status)}">${STATUS_LABEL[r.status]}</span>
+</div>`).join("")}

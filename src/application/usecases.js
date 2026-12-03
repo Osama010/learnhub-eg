@@ -346,6 +346,9 @@ export function createUseCases({ students, lookups, teachers, joinRequests, auth
     /** حفظ محاولة الطالب (كويز أو امتحان). */
     async submitAttempt(docId, data) { await students.saveAttempt(docId, data); },
 
+    /** تسجيل بدء محاولة (بتوقيت السيرفر) — القواعد بتقيسه لحد أدنى لزمن الحل. */
+    async saveQuizStart(docId, data) { await students.saveQuizStart(docId, data); },
+
     /** إضافة مدرس جديد (بعد إنشاء حسابه): الملف الخاص + العامة + أول دفعة لو اشتراكه مش مجاني، في دفعة واحدة. */
     async addTeacher(id, privateData, publicData, payment) { await teachers.save({ mode: "create", id, privateData, publicData, payment: payment || null }); },
 

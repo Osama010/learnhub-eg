@@ -13,6 +13,10 @@ export const getParentView = (code) => db.parentViews().doc(code).get().then((s)
 export const saveParentView = (code, data) => db.parentViews().doc(code).set(data);
 export const findParentViewOf = (uid) => db.parentViews().where("studentId", "==", uid).limit(1).get().then(rows).then((r) => r[0] || null);
 export const deleteParentView = (code) => db.parentViews().doc(code).delete();
+/* بوابة ولي الأمر: مستند لكل طفل تحت مفتاح العيلة (هاش رقم:كود) — الطالب بيكتب مستنده هو بس */
+export const savePortalChild = (key, sid, entry) => db.parentIndex().doc(key).collection("children").doc(sid).set(entry);
+export const listPortalChildren = (key) => db.parentIndex().doc(key).collection("children").get().then(rows);
+export const deletePortalChild = (key, sid) => db.parentIndex().doc(key).collection("children").doc(sid).delete();
 export const getUserState = (uid) => db.userState().doc(uid).get().then((s) => (s.exists ? s.data() : null));
 export const saveUserState = (uid, patch) => db.userState().doc(uid).set(patch, { merge: true });
 export const getTeacherContact = (id) => db.teacherContact().doc(id).get().then((s) => (s.exists ? s.data() : null));

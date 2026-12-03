@@ -11,15 +11,17 @@ import { closing } from "../../shared/common.js";
 import { themeCycle, themeIcon } from "../../shared/theme.js";
 import { LANDING_FEATURES, readMoreLabel, splitParas, splitSkills } from "./landing.presenter.js";
 import { LOGO_FULL_SVG } from "../../shared/topbar.js";
+import { answerPuzzle, newPuzzleRun, pickPuzzles, puzzleCurrent, puzzleDone, timeGreeting } from "../../domain/puzzles.js";
 
 /* ---------- صفحة الهبوط (الرابط الرئيسي لو مفيش جلسة) ---------- */
 export async function renderLanding() {
   app.innerHTML = T("app.renderLanding");
   await Promise.all([loadAboutSettings(), loadFooterSettings(), loadStatsSettings()]);
   const a = aboutGet(), st = statsGet();
-  const skills = splitSkills(a.skills);
-  const paras = splitParas(a.longBio);
-  app.innerHTML = T("app.renderLanding_2", { LANDING_FEATURES, LOGO_FULL_SVG, a, aboutPhotoHtml, aboutRich, closing, esc, paras, skills, st, themeIcon, waUrl: safeWa() });
+  const greeting = timeGreeting(new Date().getHours());
+  app.innerHTML = T("app.renderLanding_2", { LOGO_FULL_SVG, a, aboutPhotoHtml, closing, esc, greeting, st, themeIcon, waUrl: safeWa() });
+  setupWho();
+  setupPuzzles();
   document.querySelectorAll("[data-themebtn]").forEach((b) => b.onclick = () => themeCycle());
   document.querySelectorAll("[data-goto]").forEach((el) => el.onclick = (ev) => {
     ev.preventDefault();
@@ -37,12 +39,75 @@ export async function renderLanding() {
   };
   setupLoginMenu();
   try { document.querySelectorAll("[data-wa]").forEach((a) => a.addEventListener("click", (ev) => waDirect(ev))); } catch (_) {}
-  setupStartTabs();
   setupInstall();
   setupChatbot();
   window.scrollTo(0, 0);
   t4kObserveReveal(app);
-  setupIntroVideo();
+}
+
+/* ---------- «قولنا أنت مين؟»: كارت بيحدّد الزائر ويرشّحله أقرب خطوة ---------- */
+const WHO_REVEALS = {
+  s: ["🎓 تمام يا بطل! سجّل حسابك في دقيقة وهنشوفك يومك الدراسي بجد", "ابدأ كطالب", "student/"],
+  p: ["👨‍👩‍👦 أهلاً بيك! لو المدرس بعّتلك لينك البوابة وكود الدخول على واتساب، ادخل عليها برقمك والكود وهتلاقي تقرير ابنك الكامل محدّث", "بوابة ولي الأمر", "#/ahal"],
+  b: ["👀 اتفضّل! جرّب ألغاز اليوم تحت من غير تسجيل، وكمّل جولتك في الصفحة", "جرّب ألغاز اليوم", "#lnc-puzzles"],
+};
+function setupWho() {
+  const grid = document.getElementById("lnc-who"), reveal = document.getElementById("lnc-whoreveal");
+  if (!grid || !reveal) return;
+  grid.querySelectorAll(".lnc-who").forEach((card) => {
+    card.onclick = () => {
+      grid.querySelectorAll(".lnc-who").forEach((c) => c.classList.remove("sel"));
+      card.classList.add("sel");
+      const [txt, cta, href] = WHO_REVEALS[card.dataset.who] || WHO_REVEALS.b;
+      reveal.style.display = "";
+      reveal.innerHTML = esc(txt) + ' <a href="' + href + '">' + esc(cta) + " 👇</a>";
+      if (href.startsWith("#lnc")) reveal.querySelector("a").onclick = (ev) => { ev.preventDefault(); const t = document.getElementById("lnc-puzzles"); if (t) t.scrollIntoView({ behavior: "smooth" }); };
+    };
+  });
+}
+
+/* ---------- ألغاز اليوم: 3 ألغاز ورا بعض من غير تسجيل ---------- */
+function setupPuzzles() {
+  const root = document.getElementById("pz-root");
+  if (!root) return;
+  let run = newPuzzleRun(pickPuzzles(3));
+  const render = (lastVerdict) => {
+    if (puzzleDone(run)) {
+      root.innerHTML = '<div class="pz-win"><span class="pz-clap">👏</span><span class="pz-clap">👏</span><h3>بطل! حليت التلاتة 🎉</h3><p>ده جزء من اللي بيستناك جوه: نقاط حقيقية وأوسمة ولوحة شرف على كل تقدّم.</p><a class="lnc-btn" href="student/">سجّل عشان تكسب نقاط حقيقية 🏅</a></div>';
+      return;
+    }
+    const p = puzzleCurrent(run);
+    const dots = run.list.map((_, i) => '<i class="' + (i < run.i ? "on" : "") + '"></i>').join("");
+    const opts = p.o.map((o, i) => {
+      const cls = run.wrong.includes(i) ? " dim" : "";
+      return '<button type="button" class="pz-o' + cls + '" data-pz="' + i + '">' + esc(String(o)) + "</button>";
+    }).join("");
+    const msg = lastVerdict === "no"
+      ? '<div class="pz-msg no">مش دي… جرّب تاني، إنت قربت 💪</div>'
+      : '<div class="pz-msg hint">دوس على إجابة وشوف نتيجتك فوراً… وصح تفتحلك اللغز اللي بعده 👆</div>';
+    root.innerHTML = '<div class="pz-dots">' + dots + '</div><div class="pz"><span class="pz-tag">لغز ' + (run.i + 1) + " من " + run.list.length + '</span><div class="pz-q">' + esc(p.q) + '</div><div class="pz-opts">' + opts + "</div>" + msg + "</div>";
+    root.querySelectorAll("[data-pz]").forEach((b) => {
+      b.onclick = () => {
+        const choice = Number(b.dataset.pz);
+        const p2 = puzzleCurrent(run);
+        if (!p2) return;
+        const r = answerPuzzle(run, choice);
+        if (r.verdict === "ok" || r.verdict === "win") {
+          // فرحة صغيرة قبل الانتقال للغز اللي بعده / كارت الفوز
+          b.classList.add("ok");
+          const msgEl = root.querySelector(".pz-msg");
+          if (msgEl) { msgEl.className = "pz-msg"; msgEl.textContent = "صح عليك! 🎉 " + (p2.f || ""); }
+          run = r.run;
+          setTimeout(() => render(), 900);
+        } else if (r.verdict === "no") {
+          b.classList.add("no");
+          run = r.run;
+          setTimeout(() => render("no"), 420);
+        }
+      };
+    });
+  };
+  render();
 }
 
 /* ---------- قايمة البرجر في الموبايل: نفس لينكات الهيدر اللي بتتخبّى ---------- */

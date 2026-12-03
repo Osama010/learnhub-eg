@@ -24,27 +24,28 @@
         <thead><tr><th>الاسم</th><th>الإيميل</th><th>المستوى</th><th>الحالة</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead>
         <tbody>
           ${admins.length ? admins.map((a) => {
-            const isSuper = a.id === ADMIN_EMAIL;
+            const isFounder = a.id === ADMIN_EMAIL;
+            const isOwnerRow = isFounder || levelOf(a) === "owner";
             const isMe = a.id === myEmail;
             const off = a.active === false;
             return `<tr>
-              <td data-h="الاسم">${esc(a.name || "—")}${isSuper ? ' <span class="chip green">أساسي</span>' : ""}${isMe && !isSuper ? ' <span class="chip">أنت</span>' : ""}</td>
+              <td data-h="الاسم">${esc(a.name || "—")}${isOwnerRow ? ' <span class="chip green">أساسي</span>' : ""}${isMe && !isOwnerRow ? ' <span class="chip">أنت</span>' : ""}</td>
               <td data-h="الإيميل" class="ltr">${esc(a.id)}</td>
-              <td data-h="المستوى">${isSuper ? '<span class="chip green">كل الصلاحيات</span>' : `<span class="chip gray">${esc(levelLabel(levelOf(a)))}</span>`}</td>
-              <td data-h="الحالة">${isSuper ? '<span class="chip green">نشط</span>' : off ? '<span class="chip red">موقوف</span>' : '<span class="chip green">نشط</span>'}</td>
+              <td data-h="المستوى">${isOwnerRow ? '<span class="chip green">كل الصلاحيات</span>' : `<span class="chip gray">${esc(levelLabel(levelOf(a)))}</span>`}</td>
+              <td data-h="الحالة">${isFounder ? '<span class="chip green">نشط</span>' : off ? '<span class="chip red">موقوف</span>' : '<span class="chip green">نشط</span>'}</td>
               <td data-h="تاريخ الإضافة">${a.addedAt ? fmtTs(a.addedAt) : "—"}</td>
-              <td>${isSuper ? '<span class="muted u-fs125px">ميتحذفش</span>'
+              <td>${isFounder ? '<span class="muted u-fs125px">ميتحذفش</span>'
                 : `<div class="btnrow">
                     <button type="button" class="btn sm ghost" data-admedit="${esc(a.id)}">تعديل الصلاحيات</button>
                     <button type="button" class="btn sm ${off ? "" : "ghost"}" data-admtoggle="${esc(a.id)}">${off ? "▶️ تفعيل" : "⛔ إيقاف"}</button>
-                    <button type="button" class="btn sm ghost" data-admpin="${esc(a.id)}">🔑 PIN</button>
+                    ${isOwnerRow ? "" : `<button type="button" class="btn sm ghost" data-admpin="${esc(a.id)}">🔑 PIN</button>`}
                     ${isMe ? '<span class="muted u-fs125px">متحذفش نفسك</span>' : `<button type="button" class="btn sm red" data-admdel="${esc(a.id)}">حذف</button>`}
                   </div>`}</td>
             </tr>`;
           }).join("") : `<tr><td colspan="6" class="center muted">مفيش مشرفين مسجلين</td></tr>`}
         </tbody>
       </table>
-      <p class="muted u-fs125px-m10px00">المستويات: <b>دعم</b> = الطلاب والإعلانات وعرض التقارير والسجل · <b>محتوى</b> = الدعم + المواد والمكتبة ومراجعة محتوى المدرسين · <b>كامل</b> = المحتوى + تسجيل المدرسين وإيقافهم وحذف الطلاب. المدفوعات والإعدادات والمشرفين والحذف النهائي للمدرسين والنسخة الاحتياطية: ليك إنت بس مهما كان المستوى.</p>
+      <p class="muted u-fs125px-m10px00">المستويات: <b>أساسي</b> = كل صلاحياتك (يضيف ويحذف مشرفين، إعدادات، مدفوعات، حذف نهائي للمدرسين، نسخة احتياطية) — تقدر توقفه أو تحذفه في أي وقت · <b>دعم</b> = الطلاب والإعلانات وعرض التقارير والسجل · <b>محتوى</b> = الدعم + المواد والمكتبة ومراجعة محتوى المدرسين · <b>كامل</b> = المحتوى + تسجيل المدرسين وإيقافهم وحذف الطلاب. حسابك الأساسي محمي: ميتحذفش ولا يتوقف ولا يتنزّل.</p>
     </div>
 <!-- @@ admin.adminAdminsReadonly | ADMIN_EMAIL,admins,esc,fmtTs,levelOf,levelLabel,myEmail -->
 
@@ -68,7 +69,7 @@
         <thead><tr><th>الاسم</th><th>الإيميل</th><th>المستوى</th><th>الحالة</th><th>تاريخ الإضافة</th></tr></thead>
         <tbody>
           ${admins.length ? admins.map((a) => {
-            const isSuper = a.id === ADMIN_EMAIL;
+            const isSuper = a.id === ADMIN_EMAIL || levelOf(a) === "owner";
             const isMe = a.id === myEmail;
             return `<tr>
               <td data-h="الاسم">${esc(a.name || "—")}${isSuper ? ' <span class="chip green">أساسي</span>' : ""}${isMe && !isSuper ? ' <span class="chip">أنت</span>' : ""}</td>
@@ -93,18 +94,19 @@
       ${LEVEL_KEYS.map((k) => {
         const lv = LEVELS[k];
         const sel = editing ? levelOf(editing) === k : k === "support";
-        return `<label class="card card-sub sv-level u-m0" data-level="${k}" style="cursor:pointer; ${sel ? "border:2px solid var(--primary);" : ""}">
+        return `<label class="card card-sub sv-level u-m0" data-level="${k}" style="cursor:pointer; ${k === "owner" ? "grid-column:1/-1; " : ""}${sel ? "border:2px solid var(--primary);" : ""}">
           <div style="font-size:15px; font-weight:700;"><input type="radio" name="sv-level" value="${k}" ${sel ? "checked" : ""} class="u-accevarprimary"> ${lv.ar}</div>
           <div class="muted u-fs125px-mt6px">${lv.descAr}</div>
         </label>`;
       }).join("")}
     </div>
+    <div class="msg bad" id="sv-ownerwarn" style="display:none; margin-top:10px;">⚠️ تحذير: مستوى «أساسي» بيدي تحكم كامل زيّك بالظبط — ضيفه لحد تثق فيه ثقة كاملة. تقدر توقفه أو تحذفه بعدها في أي وقت، لكن هو كمان هيقدر يضيف مشرفين جدد.</div>
     <label class="flabel u-mt12px">الصلاحيات بالتفصيل (بتتعبّى من المستوى وتقدر تغيّر أي واحدة)</label>
     <div>
       ${PERM_DEFS.map((d) => `<label class="btnrow u-aligcenter" style="gap:8px; margin:6px 0;"><input type="checkbox" class="sv-perm u-accevarprimary" data-perm="${d.key}" ${permOn(d.key) ? "checked" : ""}> <span class="u-fs135px">${d.ar}</span></label>`).join("")}
     </div>
-    <div class="card card-sub" style="margin:10px 0 0; opacity:.75;">
-      <b class="u-fs135px">🔒 للأدمن الأساسي فقط (مش بتتاح لأي مشرف)</b>
+    <div class="card card-sub" id="sv-locked" style="margin:10px 0 0; opacity:.75;">
+      <b class="u-fs135px" id="sv-locked-title">🔒 للأدمن الأساسي فقط (مش بتتاح لأي مشرف)</b>
       ${OWNER_ONLY.map((o) => `<div class="muted u-fs125px-mt6px">🔒 ${o.ar}</div>`).join("")}
     </div>
     <div class="btnrow u-mt12px"><button type="button" class="btn" id="sv-save">${editing ? "حفظ التعديلات" : "إضافة المشرف"}</button><button type="button" class="btn ghost" id="sv-cancel">إلغاء</button></div>

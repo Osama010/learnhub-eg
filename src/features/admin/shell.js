@@ -11,6 +11,7 @@ import { adminReports } from "./reports.js";
 import { adminSubjects } from "./subjects.js";
 import { adminStudents, adminTransferPage, renderAdminTeacherContent } from "./teacher-content.js";
 import { adminTeachers } from "./teachers.js";
+import { renderAdminUsage } from "./usage.js";
 import { adminPinOk, renderAdminPinGate } from "../auth/admin-pin.js";
 import { closing } from "../../shared/common.js";
 import { bindLangSync } from "../../shared/lang-sync.js";
@@ -152,6 +153,11 @@ export async function renderAdmin(h) {
   if (tab === "reports") return adminReports();
   if (tab === "analytics") return adminAnalytics();
   if (tab === "log") return adminLogPage();
+  if (tab === "usage") {
+    // استهلاك فايربيس لصاحب المنصة بس — التاب مخفي عن المشرفين، وده الحارس لو حد كتب الرابط بإيده
+    if (!acc.isOwner) { showToast("الصفحة دي لصاحب المنصة بس.", "bad"); location.hash = "#/admin"; return; }
+    return renderAdminUsage();
+  }
   if (tab === "admins") return adminAdmins();
   return adminStats();
 }

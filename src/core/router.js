@@ -29,6 +29,7 @@ export function route() {
   // صفحات عامة من غير دخول: صفحة المدرس ولينك الدعوة (بتتحمّل عند الطلب بس)
   if (h.startsWith("#/t/")) { const id = decodeURIComponent(h.slice(4)); return import("../features/public/teacher-page.js").then((m) => m.renderTeacherPage(id)); }
   if (h.startsWith("#/p/")) { const code = decodeURIComponent(h.slice(4)); return import("../features/public/parent-page.js").then((m) => m.renderParentPage(code)); }
+  if (h === "#/ahal") return import("../features/public/parent-portal.js").then((m) => m.renderParentPortal()); // بوابة ولي الأمر: رقم + كود، من غير حساب
   if (h.startsWith("#/join/") && !fbUser) { const id = decodeURIComponent(h.slice(7)); return import("../features/public/teacher-page.js").then((m) => m.renderJoin(id, (x) => { location.hash = x; })); }
   if (h === "#/register") return (!PORTAL || PORTAL === "student") ? import("../features/auth/register.js").then((m) => m.renderRegister()) : renderLogin();
   if (h === "#/login" || h === "#/" || h === "") return fbUser ? routeByRole() : renderLogin();
@@ -60,6 +61,9 @@ export function route() {
       const sub = h.slice("#/teacher/attendance".length).replace(/^\//, "");
       return import("../features/teacher/attendance.js").then((m) => m.renderTeacherAttendance(sub || "mark"));
     }
+    if (h === "#/teacher/payments") return import("../features/teacher/payments.js").then((m) => m.renderTeacherPayments());
+    if (h === "#/teacher/payments/settings") return import("../features/teacher/payments.js").then((m) => m.renderTeacherPaySettings());
+    if (h.startsWith("#/teacher/payments/student/")) return import("../features/teacher/payments.js").then((m) => m.renderTeacherPayLedger(decodeURIComponent(h.slice("#/teacher/payments/student/".length))));
     if (h.startsWith("#/teacher/preport/")) return import("../features/teacher/parent-report.js").then((m) => m.renderTeacherParentReport(decodeURIComponent(h.slice("#/teacher/preport/".length))));
     if (h.startsWith("#/teacher/cert/")) return import("../features/teacher/certificate.js").then((m) => m.renderTeacherCertificate(decodeURIComponent(h.slice("#/teacher/cert/".length))));
     if (h.startsWith("#/teacher/lesson/")) {
@@ -87,6 +91,7 @@ export function route() {
     if (h === "#/student/homework") return import("../features/student/homework.js").then((m) => m.renderStudentHomework());
     if (h === "#/student/ann") return import("../features/student/announcements.js").then((m) => m.renderStudentAnn());
     if (h === "#/student/grades") return import("../features/student/grades.js").then((m) => m.renderStudentGrades());
+    if (h === "#/student/payments") return import("../features/student/payments.js").then((m) => m.renderStudentPayments());
     if (h === "#/student/attendance") return import("../features/student/attendance.js").then((m) => m.renderStudentAttendance());
     if (h === "#/student/analytics") return import("../features/student/analytics.js").then((m) => m.renderStudentAnalytics());
     if (h === "#/student/profile") return import("../features/student/teachers.js").then((m) => m.renderStudentProfile());

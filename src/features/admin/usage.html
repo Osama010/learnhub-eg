@@ -1,0 +1,24 @@
+<!-- قوالب شاشة استهلاك فايربيس (features/admin/usage.js) — لصاحب المنصة بس. -->
+<!-- @@ admin.renderUsage | esc,est,studentsCount,meterRows,meterTotal,msg,st,barCls -->
+${msg ? (st.level === "crit"
+  ? `<div class="msg bad" style="display:block;margin-bottom:10px;">${esc(msg)}</div>`
+  : `<div style="border:1px solid #d97706;background:#fffbeb;color:#92400e;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;">${esc(msg)}</div>`) : ""}
+<div class="card">
+  <h2 class="u-fs18px-mt0">📈 تقدير استهلاك المنصة النهارده</h2>
+  <div class="muted u-fs125px-m006px">محسوب من عدد طلاب المنصة كلها (${studentsCount}) × متوسط 55 قراءة للطالب في اليوم (متوسط مقاس فعلياً من المنصة).</div>
+  <div style="display:flex;justify-content:space-between;font-size:13px;margin:8px 0 4px;">
+    <b>~${est} قراءة</b><span class="muted">الحد المجاني: ${st.limit.toLocaleString("en")}/يوم</span>
+  </div>
+  <div style="background:var(--line,#e2e8f0);border-radius:99px;height:12px;overflow:hidden;"><div class="${barCls}" style="height:100%;border-radius:99px;width:${Math.min(100, st.pct)}%;background:${st.level === "crit" ? "#dc2626" : st.level === "warn" ? "#d97706" : "#059669"};transition:width .4s;"></div></div>
+  <div class="center u-fs125px-mtop8"><b>${st.pct}%</b> من الحد المجاني</div>
+  <p class="muted u-fs125px" style="margin:8px 0 0;">الرقم ده تقدير تقريبي علشان ينبّهك بدري، <b>مش رقم رسمي</b> — الاستهلاك الرسمي لحظة بلحظة في <b>كونسول فايربيس ← Usage</b>.</p>
+</div>
+<div class="card">
+  <h2 class="u-fs18px-mt0">عمليات جهازك النهارده</h2>
+  <div class="muted u-fs125px-m006px">عداد محلي على جهازك بس (مابيستهلكش أي قراءة أو كتابة إضافية) — بيقيس عمليات قراءة/كتابة البيانات اللي جهازك عملها النهارده.</div>
+  ${meterTotal === 0 ? '<p class="muted" style="margin:8px 0 0;">لسه مفيش عمليات النهارده من الجهاز ده.</p>' : `<table class="ttable u-mt8px"><thead><tr><th>العملية</th><th>العدد</th></tr></thead><tbody>${meterRows}</tbody></table><div class="muted u-fs125px-mtop8">إجمالي عمليات النهارده: <b>${meterTotal}</b></div>`}
+</div>
+<div class="card">
+  <h2 class="u-fs18px-mt0">السعة التقديرية على الخطة المجانية</h2>
+  <p class="muted u-fs125px-m006px">بالمتوسط الحالي (55 قراءة/طالب/يوم)، الحد المجاني يكفي لحد <b>~${Math.floor((st.limit * 0.7) / 55)} طالب نشط</b> قبل منطقة التنبيه، و<b>~${Math.floor(st.limit / 55)} طالب نشط</b> كحد أقصى نظري.</p>
+</div>

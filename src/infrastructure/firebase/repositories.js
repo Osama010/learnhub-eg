@@ -2,7 +2,7 @@
 import { newBatch } from "./batch.js";
 import { updateStudent, getStudent, setStudent, deleteStudent, addStudent, batchDeleteLookup, batchDeleteLookupMeta, batchDeletePhoneIndex, batchDeleteStudentAuth, batchSetLookup, batchSetLookupMeta, batchSetPhoneIndex, batchSetStudent, batchSetStudentAuth, batchUpdatePhoneIndex, batchDeleteStudent, batchUpdateLookup, batchUpdateStudent, detachTeacherFromStudents, getLookup, getLookupMeta, getPhoneIndex, setLookup, updateLookup, updateLookupMeta, wipeByStudent } from "./students.js";
 import { isTeacherEmailRegistered, batchDeleteTeacher, batchSetTeacher, batchUpdateTeacher, wipeByTeacher } from "./teachers.js";
-import { saveAttempt } from "./activity.js";
+import { saveAttempt, saveQuizStart } from "./activity.js";
 import { getAdmin, setAdmin, setSettings, newPaymentRef } from "./queries.js";
 import { addAdmin, removeAdmin, getAdminPin, setAdminPinDoc, clearLegacyAdminPin, updateAdmin } from "./admins.js";
 import { addCoreSubjects, addSubject, deleteSubject, updateSubject } from "./subjects.js";
@@ -17,6 +17,7 @@ export function firebaseRepositories() {
   return {
     students: {
       saveAttempt: (docId, data) => saveAttempt(docId, data),
+      saveQuizStart: (docId, data) => saveQuizStart(docId, data),
       get: (id) => getStudent(id),
       update: (id, patch) => updateStudent(id, patch),
       setSuspendedFor: (id, teacherId, suspend) => updateStudent(id, {

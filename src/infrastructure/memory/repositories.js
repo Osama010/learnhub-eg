@@ -6,6 +6,7 @@ export function memoryRepositories(seed = {}) {
   const repos = {
     students: {
       async saveAttempt(docId, data) { (db.attemptDocs = db.attemptDocs || new Map()).set(docId, { ...data }); },
+      async saveQuizStart(docId, data) { (db.startDocs = db.startDocs || new Map()).set(docId, { ...data }); },
       async setSuspendedFor(id, teacherId, suspend) { const s = db.students.get(id); const cur = new Set(s.suspendedBy || []); if (suspend) cur.add(teacherId); else cur.delete(teacherId); s.suspendedBy = [...cur]; },
       async update(id, patch) { if (!db.students.has(id)) throw new Error("not found"); Object.assign(db.students.get(id), patch); },
       async get(id) { return db.students.has(id) ? { ...db.students.get(id) } : null; },

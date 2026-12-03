@@ -36,6 +36,14 @@ const root = path.resolve(__dirname, "..");
   const none = acc(null);
   ok(!none.isStaff && !P.canDo(none, "students_manage") && !P.canDo(null, "students_manage"), "مش مشرف أصلًا");
   // التحقق
+  // شريك أساسي (co-owner): مستوى owner من المستند = كل صلاحيات المالك، والموقوف مفيش حاجة
+  const coDoc = P.buildAdminDoc({ name: "ش", email: "p@x.com", level: "owner" });
+  const co = acc(coDoc, "p@x.com");
+  ok(co.isOwner && co.level === "owner" && P.PERM_KEYS.every((k) => P.canDo(co, k)) && P.adminTabsFor(co).length === P.ADMIN_TABS.length, "co-owner: كل حاجة زي المالك");
+  const coOff = acc({ ...coDoc, active: false }, "p@x.com");
+  ok(!coOff.isOwner && P.PERM_KEYS.every((k) => !P.canDo(coOff, k)), "co-owner موقوف: مفيش صلاحيات");
+  ok(coDoc.level === "owner" && P.levelOf(coDoc) === "owner" && P.levelLabel("owner") === "أساسي" && P.PERM_KEYS.every((k) => coDoc.perms[k] === true), "buildAdminDoc owner");
+  ok(!P.validateSupervisorInput("ش", "p@x.com", "owner").error, "owner level يعدّي التحقق");
   ok(P.validateSupervisorInput("", "a@b.c", "full").error && P.validateSupervisorInput("س", "a@b.c", "zzz").error && P.validateSupervisorInput(" س ", " A@B.C ", "full").email === "a@b.c", "validateSupervisorInput");
   // حراسة التابات
   ok(P.ADMIN_TAB_PERM.reports === "reports_view" && P.ADMIN_TAB_PERM.log === "log_view" && P.ADMIN_TAB_PERM.subjects === "content_manage" && P.ADMIN_TAB_PERM.transfer === "students_manage", "ADMIN_TAB_PERM");
@@ -88,7 +96,7 @@ const root = path.resolve(__dirname, "..");
   ok(block("students").includes("request.resource.data.grade == resource.data.grade"), "rules: الطالب مش بيغيّر صفه بنفسه");
   ok(rules.includes('studentData().get("status", "approved") == "approved"') && !rules.includes('!= "suspended"'), "rules: approved بس (المرفوض متقفول)");
   ok(rules.includes("match /gradeRequests/{sid}") && block("gradeRequests").includes('fromGrade == studentData().grade') && block("gradeRequests").includes('"accepted", "rejected"'), "rules: gradeRequests");
-  ok(block("quizBoard").includes("sum - resource.data.sum <= 100") && block("quizBoard").includes("count - resource.data.count <= 1"), "rules: لوحة الشرف بزيادة محدودة");
+  ok(block("quizBoard").includes("count == resource.data.count + 1") && block("quizBoard").includes("boardBoundTo(") && rules.includes("existsAfter(/databases/$(database)/documents/quizAttempts/") && rules.includes("!exists(/databases/$(database)/documents/quizAttempts/"), "rules: لوحة الشرف مربوطة بمحاولة جديدة في نفس الدفعة (بند 2)");
   const GR = await import(root + "/src/domain/grade-requests.js");
   ok(GR.validateGradeRequestChoice("", "x", ["x"]) && GR.validateGradeRequestChoice("أ", "أ", ["أ"]) && !GR.validateGradeRequestChoice("أ", "ب", ["أ", "ب"]), "validateGradeRequestChoice");
   const grDoc = GR.buildGradeRequestDoc({ studentId: "s1", studentName: " ط ", email: "A@B.C", fromGrade: "أ", toGrade: "ب", reason: "  سبب  ", teacherIds: ["t1"], now: 5 });

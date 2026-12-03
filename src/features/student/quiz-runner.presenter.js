@@ -12,6 +12,7 @@ export function gradeSubmission({ questions, given, item, isExam, studentId, stu
     lessonId: (!isExam && item.lessonId) ? item.lessonId : null,
     score, total: questions.length,
     answers: results,
+    given,
     updatedAt: now,
   };
   return { results, score, docId, data };

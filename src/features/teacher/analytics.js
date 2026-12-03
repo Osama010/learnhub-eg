@@ -3,7 +3,7 @@ import { T } from "../../core/templates.js";
 import { app, esc } from "../../core/utils.js";
 import { renderLogin } from "../auth/login.js";
 import { closing, downloadBlob } from "../../shared/common.js";
-import { bindTeacherTabs, teacherCache, teacherLoad, teacherLoadLessons, teacherTabs } from "./dashboard.js";
+import { bindTeacherTabs, teacherCache, teacherLoadFresh, teacherLoadLessons, teacherTabs } from "./dashboard.js";
 import { lessonsState } from "./lessons.js";
 import { AN_CSS, anAvg, anBandsSvg, anPct, anTrendSvg, anTs } from "../../shared/analytics-kit.js";
 import { termCurrent } from "../../shared/terms.js";
@@ -52,7 +52,7 @@ export async function renderTeacherAnalytics() {
   if (!fbUser) return renderLogin();
   app.innerHTML = T("teacher.renderTeacherAnalytics");
   try {
-    await Promise.all([teacherLoad(), teacherLoadLessons()]);
+    await Promise.all([teacherLoadFresh(), teacherLoadLessons()]);
     const actSnap = await listActivityOfTeacher(fbUser.uid);
     tanCache = actSnap;
   } catch (e) { app.innerHTML = T("teacher.renderTeacherAnalytics_2", { e, esc }); return; }

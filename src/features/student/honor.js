@@ -1,26 +1,19 @@
 import { fbProfile, fbStudentId, fbUser } from "../../core/session.js";
 import { esc } from "../../core/utils.js";
-import { boardDoc, boardId, boardKey, quizStatsOf, topOfBoard } from "../../domain/honor.js";
-import { listQuizBoard, saveQuizBoardEntry, serverNow } from "../../main/data.js";
-import { studentData } from "./shell.js";
+import { boardId, topOfBoard } from "../../domain/honor.js";
+import { listQuizBoard, serverNow, updateQuizBoardHidden } from "../../main/data.js";
 
 /* ---------- لوحة شرف الكويزات ----------
    أوائل صفّك حسب متوسط الكويزات والامتحانات، بالاسم الأول بس. كل طالب بيكتب مستنده هو بس (على الجهاز بيتحسب من نتايجه)،
    فالرقم مبني على حسابه من الجهاز مش مراجعة من السيرفر. وفيه زرار «اخفي اسمي». */
 const HID = "t4kBoardHidden";
 import { initUserState, usGet, usSet } from "../../shared/user-state.js";
-const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
 
-async function syncMine(hidden, force) {
-  const tids = ((fbProfile && fbProfile.teacherIds) || []).slice(0, 10);
-  for (const tid of tids) {
-    const stats = quizStatsOf(studentData.attempts, tid);
-    if (!stats.count) continue;
-    const k = "t4kBoardSync_" + fbStudentId() + "_" + tid, key = boardKey(stats, hidden);
-    if (!force && lsGet(k) === key) continue;
-    try { await saveQuizBoardEntry(boardId(fbStudentId(), tid), boardDoc({ uid: fbStudentId(), teacherId: tid, profile: fbProfile, stats, hidden, now: serverNow() })); lsSet(k, key); } catch (_) {}
-  }
+// الإحصائية بتتزيد لحظة تسليم كل محاولة (quiz-runner)، مش بإعادة حساب من الجهاز — هنا بنزامن تفضيل الإخفاء بس
+async function syncHiddenOnly(entries, hidden) {
+  const mine = (entries || []).find((e) => e && e.studentId === fbStudentId());
+  if (!mine || mine.v !== 2 || !!mine.hidden === hidden) return;
+  try { await updateQuizBoardHidden(boardId(fbStudentId(), mine.teacherId), hidden, serverNow()); mine.hidden = hidden; } catch (_) {}
 }
 const MEDAL = ["🥇", "🥈", "🥉"];
 export function cardHtml(res, hidden) {
@@ -37,13 +30,13 @@ export async function mountHonorBoard(anchor) {
     if (!tids.length) return;
     const holder = document.createElement("div");
     anchor.insertAdjacentElement("afterend", holder);
-    const draw = async (force) => {
+    const draw = async () => {
       const hidden = usGet("boardHidden", false) === true;
-      await syncMine(hidden, force);
       const entries = await listQuizBoard(tids);
+      await syncHiddenOnly(entries, hidden);
       holder.innerHTML = cardHtml(topOfBoard(entries, { grade: fbProfile.grade, uid: fbStudentId() }), hidden);
       const b = holder.querySelector("#hb-hide");
-      if (b) b.onclick = async () => { b.disabled = true; usSet("boardHidden", !hidden); await draw(true).catch(() => {}); };
+      if (b) b.onclick = async () => { b.disabled = true; usSet("boardHidden", !hidden); await draw().catch(() => {}); };
     };
     await initUserState();
     await draw(false);

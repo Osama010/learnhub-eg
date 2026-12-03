@@ -40,8 +40,8 @@ export function buildParentReport({ student, attempts, quizzes, exams, lessons, 
   };
 }
 
-/** نص واتساب مختصر للتقرير حسب المستلم. */
-export function parentReportText(rep, mode, teacherName) {
+/** نص واتساب مختصر للتقرير حسب المستلم. portal = { link, pin } اختياري: بيضيف لينك البوابة + كود الدخول لرسالة ولي الأمر. */
+export function parentReportText(rep, mode, teacherName, portal) {
   const parent = normMode(mode) === "parent";
   const who = parent ? rep.name : "إنت";
   const L = [];
@@ -53,6 +53,10 @@ export function parentReportText(rep, mode, teacherName) {
   L.push("• آخر دخول: " + rep.lastLabel);
   if (rep.weak.length) L.push("• محتاج مراجعة: " + rep.weak.join("، "));
   if (rep.missed.length) L.push("• لسه ما اتحلش: " + rep.missed.join("، "));
+  if (parent && portal && portal.pin) {
+    L.push("🔗 بوابة ولي الأمر (تقرير شامل محدّث): " + portal.link);
+    L.push("🔑 كود الدخول: " + portal.pin + " — ادخل برقم تليفونك + الكود.");
+  }
   L.push(parent ? "نتمنى له التوفيق. " + (teacherName ? "مع تحياتي، مدرس " + teacherName : "") : "بالتوفيق يا " + who + "! " + (teacherName ? "— مدرسك " + teacherName : ""));
   return L.join("\n").trim();
 }
